@@ -269,20 +269,43 @@
     updateNotifBadge();
 
     const content = document.getElementById("page-content");
-    switch (pageId) {
-      case "dashboard":    P.renderDashboard(content); break;
-      case "anggota":      P.renderAnggota(content); break;
-      case "kepengurusan": P.renderKepengurusan(content); break;
-      case "surat":        P.renderSurat(content); break;
-      case "agenda":       P.renderAgenda(content); break;
-      case "advokasi":     P.renderAdvokasi(content); break;
-      case "keuangan":     P.renderKeuangan(content); break;
-      case "pelatihan":    P.renderPelatihan(content); break;
-      case "laporan":      P.renderLaporan(content); break;
-      case "pengaturan":   P.renderPengaturan(content); break;
-      default:             P.renderDashboard(content);
+    try {
+      switch (pageId) {
+        case "dashboard":    P.renderDashboard(content); break;
+        case "anggota":      P.renderAnggota(content); break;
+        case "kepengurusan": P.renderKepengurusan(content); break;
+        case "surat":        P.renderSurat(content); break;
+        case "agenda":       P.renderAgenda(content); break;
+        case "advokasi":     P.renderAdvokasi(content); break;
+        case "keuangan":     P.renderKeuangan(content); break;
+        case "pelatihan":    P.renderPelatihan(content); break;
+        case "laporan":      P.renderLaporan(content); break;
+        case "pengaturan":   P.renderPengaturan(content); break;
+        default:             P.renderDashboard(content);
+      }
+    } catch (err) {
+      content.innerHTML = `<div class="card"><div class="card-body">
+        <div class="callout danger mb-12"><strong>Gagal memuat halaman ${S.esc(meta.label)}.</strong><br/><span class="mono" style="font-size:12px">${S.esc(err && err.message ? err.message : String(err))}</span></div>
+        <div class="flex flex-wrap gap-8">
+          <button type="button" class="btn btn-primary btn-sm" onclick="PPDIApp.rerender()">Coba Lagi</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="PPDIApp.hardRefresh()">Segarkan Cache Aplikasi</button>
+        </div>
+      </div></div>`;
     }
-    window.scrollTo({ top: 0, behavior: "instant" });
+    try { window.scrollTo(0, 0); } catch (e) { /* abaikan */ }
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+  }
+
+  function hardRefresh() {
+    const done = () => location.reload();
+    if ("caches" in window) {
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.unregister()))).then(done, done);
+        } else done();
+      }, done);
+    } else done();
   }
 
   function rerender() { navigate(currentPage); }
@@ -698,7 +721,7 @@
     });
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js").then((reg) => { if (reg && reg.update) reg.update().catch(() => {}); }).catch(() => {});
     }
 
     window.addEventListener("hashchange", handleIncomingDeepLink);
@@ -710,7 +733,7 @@
   }
 
   global.PPDIApp = {
-    init, logout, navigate, rerender,
+    init, logout, navigate, rerender, hardRefresh,
     markRead, openNotif, openVerifyModal, runVerifyKTA, handleIncomingDeepLink,
     openOwnProfileModal, saveOwnProfile, triggerInstall,
     getTheme, getDimLevel, setTheme, setDimLevel, applyThemeUI

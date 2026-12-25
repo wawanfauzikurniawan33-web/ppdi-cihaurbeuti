@@ -160,20 +160,37 @@
   let state = loadState();
   let currentUserId = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || null;
 
+  function normalizeState(parsed, fallback) {
+    const out = Object.assign({}, fallback, parsed);
+    out.organization = Object.assign({}, fallback.organization, parsed.organization || {});
+    out.settings = Object.assign({}, fallback.settings, parsed.settings || {});
+    ["villages","users","members","organizationPeriods","boardMembers","letters","documents",
+     "events","attendance","complaints","dues","transactions","announcements","notifications",
+     "trainingModules","auditLogs"].forEach((k) => {
+      if (!Array.isArray(out[k])) out[k] = fallback[k];
+    });
+    if (!out.quizProgress || typeof out.quizProgress !== "object") out.quizProgress = {};
+    if (!out.users.length) out.users = fallback.users;
+    if (!out.villages.length) out.villages = fallback.villages;
+    return out;
+  }
+
   function loadState() {
     // Hapus cache data demo lama agar aplikasi langsung mulai dari 0
     LEGACY_STORAGE_KEYS.forEach((k) => {
       try { localStorage.removeItem(k); } catch (e) { /* abaikan */ }
     });
+    const seed = global.PPDISeed.buildSeed();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.villages && Array.isArray(parsed.members)) return parsed;
+        if (parsed && typeof parsed === "object" && Array.isArray(parsed.villages) && Array.isArray(parsed.members)) {
+          return normalizeState(parsed, seed);
+        }
       }
     } catch (e) { /* fallback ke seed kosong */ }
-    const seed = global.PPDISeed.buildSeed();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seed)); } catch (e) { /* abaikan */ }
     return seed;
   }
 

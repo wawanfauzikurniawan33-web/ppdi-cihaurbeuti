@@ -1,48 +1,64 @@
-/* Service Worker — Offline Shell Cache untuk PWA PPDI PK Kecamatan Cihaurbeuti */
-const CACHE_NAME = "ppdi-chb-v15";
+/* Service Worker — Network-First Shell Cache untuk PWA PPDI PK Kecamatan Cihaurbeuti */
+const CACHE_NAME = "ppdi-chb-v16";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/styles.css",
+  "./css/styles.css?v=16",
   "./assets/logo-ppdi.png",
   "./assets/logo-ppdi.jpg",
   "./assets/icon-ppdi-512.png",
   "./assets/wallpaper-corner.jpg",
-  "./js/qrcode.js",
-  "./js/charts.js",
-  "./js/seed.js",
-  "./js/store.js",
-  "./js/cloud.js",
-  "./js/pages-core.js",
-  "./js/pages-ops.js",
-  "./js/pages-admin.js",
-  "./js/app.js"
+  "./js/qrcode.js?v=16",
+  "./js/charts.js?v=16",
+  "./js/seed.js?v=16",
+  "./js/store.js?v=16",
+  "./js/cloud.js?v=16",
+  "./js/pages-core.js?v=16",
+  "./js/pages-ops.js?v=16",
+  "./js/pages-admin.js?v=16",
+  "./js/app.js?v=16"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const reqUrl = new URL(event.request.url);
+  // Jangan cache request lintas domain (mis. API Supabase)
+  if (reqUrl.origin !== self.location.origin) return;
+
+  // Network-first agar pembaruan versi selalu sinkron; fallback ke cache saat offline
   event.respondWith(
-    caches.match(event.request).then((cached) =>
-      cached || fetch(event.request).then((resp) => {
-        const clone = resp.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+    fetch(event.request)
+      .then((resp) => {
+        if (resp && resp.ok && resp.type === "basic") {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
         return resp;
-      }).catch(() => caches.match("./index.html"))
-    )
+      })
+      .catch(() =>
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          if (event.request.mode === "navigate") return caches.match("./index.html");
+          return Response.error();
+        })
+      )
   );
 });
