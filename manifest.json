@@ -1,0 +1,56 @@
+{
+  "id": "./",
+  "name": "PPDI PK Kecamatan Cihaurbeuti",
+  "short_name": "PPDI Cihaurbeuti",
+  "description": "Sistem Informasi Digital Persatuan Perangkat Desa Indonesia (PPDI) PK Kecamatan Cihaurbeuti, Kabupaten Ciamis.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#071636",
+  "theme_color": "#071636",
+  "lang": "id",
+  "dir": "ltr",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "assets/icon-ppdi-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-ppdi-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/logo-ppdi.png",
+      "sizes": "600x600",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Data Anggota per Desa",
+      "short_name": "Anggota",
+      "url": "./index.html#page=anggota",
+      "icons": [{ "src": "assets/icon-ppdi-512.png", "sizes": "512x512" }]
+    },
+    {
+      "name": "Agenda & Absensi QR",
+      "short_name": "Agenda",
+      "url": "./index.html#page=agenda",
+      "icons": [{ "src": "assets/icon-ppdi-512.png", "sizes": "512x512" }]
+    },
+    {
+      "name": "Advokasi & Pengaduan",
+      "short_name": "Advokasi",
+      "url": "./index.html#page=advokasi",
+      "icons": [{ "src": "assets/icon-ppdi-512.png", "sizes": "512x512" }]
+    }
+  ]
+}
