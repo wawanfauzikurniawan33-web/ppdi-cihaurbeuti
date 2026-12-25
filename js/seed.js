@@ -1,12 +1,16 @@
 /* ============================================================================
-   Data Awal Kosong (Siap Pakai / Produksi) — PPDI PK Kecamatan Cihaurbeuti
-   Seluruh data transaksi, anggota, pengurus, surat, agenda, advokasi, iuran,
-   keuangan, pengumuman, notifikasi, modul pelatihan, dan audit log dimulai dari 0.
-   Hanya menyertakan struktur dasar 11 desa resmi Kecamatan Cihaurbeuti &
-   akun akses 7 peran RBAC agar aplikasi dapat langsung digunakan.
+   Data Awal Bersih (Produksi) — PPDI PK Kecamatan Cihaurbeuti
+   - HANYA 1 akun Super Admin awal (peran Ketua, Sekretaris, Bendahara,
+     Pengurus Desa, Anggota, dan Auditor dibuat oleh Super Admin di menu
+     Pengaturan -> Akun Pengguna).
+   - Seluruh data operasional dimulai dari 0.
    ============================================================================ */
 (function (global) {
   "use strict";
+
+  // SHA-256 hash untuk kata sandi awal Super Admin (segera ganti setelah login pertama)
+  const DEFAULT_ADMIN_SALT = "ppdi-chb-2026";
+  const DEFAULT_ADMIN_HASH = "c79dd66af77006105eb0c3a3b6aebf21b488a03c2abd8fd6c0dba509a9562dc8";
 
   function buildSeed() {
     const villages = [
@@ -23,18 +27,27 @@
       { id: "v11", code: "11", kemendagri: "", name: "Sumberjaya",   address: "" }
     ];
 
+    // Hanya SATU akun Super Admin (tidak dapat digandakan atau dihapus)
     const users = [
-      { id: "u1", name: "Super Admin",              email: "admin@ppdi-cihaurbeuti.org",      role: "super_admin",   villageId: null,  memberId: null, phone: "" },
-      { id: "u2", name: "Ketua PPDI PK",            email: "ketua@ppdi-cihaurbeuti.org",      role: "ketua_pk",      villageId: null,  memberId: null, phone: "" },
-      { id: "u3", name: "Sekretaris PK",            email: "sekretaris@ppdi-cihaurbeuti.org", role: "sekretaris",    villageId: null,  memberId: null, phone: "" },
-      { id: "u4", name: "Bendahara PK",             email: "bendahara@ppdi-cihaurbeuti.org",  role: "bendahara",     villageId: null,  memberId: null, phone: "" },
-      { id: "u5", name: "Pengurus Desa",            email: "desa.chb@ppdi-cihaurbeuti.org",   role: "pengurus_desa", villageId: "v01", memberId: null, phone: "" },
-      { id: "u6", name: "Anggota PPDI",             email: "anggota@ppdi-cihaurbeuti.org",    role: "anggota",       villageId: "v01", memberId: null, phone: "" },
-      { id: "u7", name: "Auditor / Reviewer",       email: "auditor@ppdi-cihaurbeuti.org",    role: "auditor",       villageId: null,  memberId: null, phone: "" }
+      {
+        id: "u_superadmin",
+        name: "Super Admin",
+        username: "admin",
+        email: "admin@ppdi-cihaurbeuti.org",
+        role: "super_admin",
+        villageId: null,
+        memberId: null,
+        phone: "",
+        active: true,
+        mustChangePassword: true,
+        passwordSalt: DEFAULT_ADMIN_SALT,
+        passwordHash: DEFAULT_ADMIN_HASH,
+        createdAt: new Date().toISOString()
+      }
     ];
 
     return {
-      version: 2,
+      version: 3,
       organization: {
         code: "PPDI-PK-CHB",
         name: "PPDI PK Kecamatan Cihaurbeuti",
@@ -76,5 +89,5 @@
     };
   }
 
-  global.PPDISeed = { buildSeed };
+  global.PPDISeed = { buildSeed, DEFAULT_ADMIN_SALT };
 })(window);

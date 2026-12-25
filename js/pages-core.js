@@ -123,8 +123,8 @@
         <div class="hero-banner-main">
           <div class="logo-seal logo-seal-hero"><img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" /></div>
           <div>
-            <h2>${u.role === "pengurus_desa" ? `Dashboard Desa ${S.esc(S.villageName(u.villageId))}` : "Dashboard Eksekutif PPDI PK Kecamatan Cihaurbeuti"}</h2>
-            <p>Pusat data keanggotaan, kepengurusan, persuratan, advokasi, keuangan transparan, dan pengembangan kapasitas perangkat desa di ${st.villages.length} desa Kecamatan Cihaurbeuti.</p>
+            <h2>${u.role === "pengurus_desa" ? `PPDI Desa ${S.esc(S.villageName(u.villageId))}` : "PPDI PK Kecamatan Cihaurbeuti"}</h2>
+            <p>Ringkasan keanggotaan, administrasi surat, kegiatan, pengaduan, dan keuangan organisasi.</p>
           </div>
         </div>
         <div class="hero-banner-actions">
@@ -189,7 +189,6 @@
             <span class="badge badge-gold">${u.role === "pengurus_desa" ? S.esc(S.villageName(u.villageId)) : `${st.villages.length} Desa`}</span>
           </div>
           <div class="card-body chart-card-body">
-            <img src="assets/logo-ppdi.png" alt="" class="card-watermark" aria-hidden="true" />
             <div class="chart-box chart-foreground">${C.renderBarChart(scopedVillages, { unit: " anggota", showChips: u.role !== "pengurus_desa" })}</div>
           </div>
         </div>
@@ -202,7 +201,6 @@
             <span class="badge badge-navy">${activeMembers.length} Aktif</span>
           </div>
           <div class="card-body chart-card-body">
-            <img src="assets/logo-ppdi.png" alt="" class="card-watermark" aria-hidden="true" />
             <div class="chart-box chart-foreground">${C.renderDonutChart(donutData, { centerLabel: "Aktif" })}</div>
           </div>
         </div>

@@ -1,6 +1,8 @@
 /* ============================================================================
-   Bootstrap Aplikasi, Autentikasi 7 Peran RBAC, Grouped Sidebar,
-   Mobile Bottom Nav Bar & Keyboard Shortcuts — PPDI PK Kec. Cihaurbeuti
+   PPDI PK Kecamatan Cihaurbeuti — App Shell, Login Resmi & Autentikasi
+   - Hanya 1 akun Super Admin; akun Ketua, Sekretaris, Bendahara, Pengurus Desa,
+     Anggota, dan Auditor dibuat oleh Super Admin di Pengaturan -> Akun Pengguna.
+   - Setiap pengguna dapat mengubah profil & kata sandi sendiri.
    ============================================================================ */
 (function (global) {
   "use strict";
@@ -52,12 +54,6 @@
       if (mode === "dim" && showPopoverIfDim) pop.classList.remove("hidden");
       else pop.classList.add("hidden");
     }
-    const labels = {
-      light: "Mode Siang aktif (terang & jernih).",
-      dim: "Mode Redup aktif (pelindung mata — cahaya biru & silau dikurangi).",
-      dark: "Mode Malam aktif (gelap & nyaman untuk mata)."
-    };
-    UI.toast(labels[mode], "info");
   }
 
   function setDimLevel(val) {
@@ -66,157 +62,122 @@
     applyThemeUI();
   }
 
-  // Sidebar menu tepat sesuai spesifikasi (Bagian 12), dikelompokkan rapi untuk UX
   const NAV_ITEMS = [
-    { id: "dashboard",    group: "Utama",       label: "Dashboard",     subtitle: "Ringkasan statistik & notifikasi penting",      icon: S.icon("home") },
-    { id: "anggota",      group: "Utama",       label: "Anggota",       subtitle: "Database anggota & KTA Digital QR Code",      icon: S.icon("users") },
-    { id: "kepengurusan", group: "Organisasi",  label: "Kepengurusan",  subtitle: "Struktur pengurus PK, desa, SK & mutasi",     icon: S.icon("layers") },
-    { id: "surat",        group: "Organisasi",  label: "Surat",         subtitle: "Administrasi surat, edaran & arsip digital",  icon: S.icon("file") },
-    { id: "agenda",       group: "Organisasi",  label: "Agenda",        subtitle: "Kalender kegiatan, absensi QR & notulen",     icon: S.icon("calendar") },
-    { id: "advokasi",     group: "Layanan",     label: "Advokasi",      subtitle: "Pengaduan, konsultasi hukum & tindak lanjut", icon: S.icon("shield") },
-    { id: "keuangan",     group: "Layanan",     label: "Keuangan",      subtitle: "Iuran, kas, bukti transaksi & transparansi",  icon: S.icon("wallet") },
-    { id: "pelatihan",    group: "Layanan",     label: "Pelatihan",     subtitle: "Materi regulasi desa, webinar & evaluasi SDM",icon: S.icon("award") },
-    { id: "laporan",      group: "Sistem",      label: "Laporan",       subtitle: "Rekapitulasi & export Excel/CSV atau PDF",    icon: S.icon("trendUp") },
-    { id: "pengaturan",   group: "Sistem",      label: "Pengaturan",    subtitle: "Regulasi, 11 desa, RBAC, audit & backup",     icon: S.icon("gear") }
+    { id: "dashboard",    group: "Utama",      label: "Dashboard",    subtitle: "Ringkasan organisasi",                         icon: S.icon("home") },
+    { id: "anggota",      group: "Utama",      label: "Anggota",      subtitle: "Data anggota per desa & KTA QR",               icon: S.icon("users") },
+    { id: "kepengurusan", group: "Organisasi", label: "Kepengurusan", subtitle: "Pengurus PK, desa, SK & mutasi",               icon: S.icon("layers") },
+    { id: "surat",        group: "Organisasi", label: "Surat",        subtitle: "Persuratan & arsip dokumen",                   icon: S.icon("file") },
+    { id: "agenda",       group: "Organisasi", label: "Agenda",       subtitle: "Jadwal kegiatan, absensi QR & notulen",        icon: S.icon("calendar") },
+    { id: "advokasi",     group: "Layanan",    label: "Advokasi",     subtitle: "Pengaduan & konsultasi anggota",               icon: S.icon("shield") },
+    { id: "keuangan",     group: "Layanan",    label: "Keuangan",     subtitle: "Iuran, kas & laporan keuangan",                icon: S.icon("wallet") },
+    { id: "pelatihan",    group: "Layanan",    label: "Pelatihan",    subtitle: "Materi regulasi & evaluasi kompetensi",        icon: S.icon("award") },
+    { id: "laporan",      group: "Sistem",     label: "Laporan",      subtitle: "Rekapitulasi & ekspor data",                   icon: S.icon("trendUp") },
+    { id: "pengaturan",   group: "Sistem",     label: "Pengaturan",   subtitle: "Profil, akun pengguna, regulasi & backup",     icon: S.icon("gear") }
   ];
 
-  const ROLE_ICON = {
-    super_admin:   "gear",
-    ketua_pk:      "crown",
-    sekretaris:    "file",
-    bendahara:     "wallet",
-    pengurus_desa: "building",
-    anggota:       "user",
-    auditor:       "eye"
-  };
-
+  // ---- LAYAR MASUK RESMI (BERSIH, TANPA TOMBOL DEMO / AKUN CONTOH) ----
   function renderLogin() {
     const loginView = document.getElementById("login-view");
     const appShell = document.getElementById("app-shell");
     loginView.classList.remove("hidden");
     appShell.classList.add("hidden");
 
-    const st = S.getState();
+    const org = S.getState().organization;
     loginView.innerHTML = `
-      <section class="login-hero">
-        <img src="assets/logo-ppdi.png" alt="" class="login-hero-watermark" />
-        <div>
-          <div class="login-brand">
-            <div class="logo-seal logo-seal-lg">
-              <img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" />
-            </div>
-            <div>
-              <div class="hero-eyebrow">Sistem Informasi Digital • Est. 2006</div>
-              <h1>PPDI PK Kecamatan Cihaurbeuti</h1>
-              <div class="hero-org-full">Persatuan Perangkat Desa Indonesia — Kabupaten Ciamis, Jawa Barat</div>
-            </div>
-          </div>
-
-          <div class="login-hero-copy">
-            <p>Platform terpadu untuk pengelolaan keanggotaan, KTA Digital QR, kepengurusan, administrasi surat organisasi, agenda & absensi, layanan advokasi, transparansi keuangan, dan pengembangan kapasitas perangkat desa di <strong>11 desa</strong>.</p>
-            <div class="hero-pillars">
-              <div class="hero-pillar">
-                <div class="hero-pillar-icon">${S.icon("building", 18)}</div>
-                <div><strong>11 Desa Terintegrasi</strong><span>Cihaurbeuti s.d. Sumberjaya dalam satu basis data</span></div>
-              </div>
-              <div class="hero-pillar">
-                <div class="hero-pillar-icon">${S.icon("qr", 18)}</div>
-                <div><strong>KTA Digital QR Resmi</strong><span>Verifikasi keaslian & absensi kegiatan cepat</span></div>
-              </div>
-              <div class="hero-pillar">
-                <div class="hero-pillar-icon">${S.icon("shield", 18)}</div>
-                <div><strong>7 Peran RBAC Ketat</strong><span>Hak akses terkendali sesuai kewenangan AD/ART</span></div>
-              </div>
-              <div class="hero-pillar">
-                <div class="hero-pillar-icon">${S.icon("lock", 18)}</div>
-                <div><strong>Kepatuhan UU PDP</strong><span>Masking NIK, minimasi data & jejak audit</span></div>
-              </div>
-            </div>
+      <div class="auth-page">
+        <div class="auth-topbar">
+          <div class="theme-switcher" role="group" aria-label="Pilih mode tampilan">
+            <button type="button" class="theme-btn" data-set-theme="light">Siang</button>
+            <button type="button" class="theme-btn" data-set-theme="dim">Redup</button>
+            <button type="button" class="theme-btn" data-set-theme="dark">Malam</button>
           </div>
         </div>
 
-        <div class="hero-footnote">
-          <strong>Catatan Kelembagaan:</strong> PPDI merupakan organisasi profesi/kemasyarakatan perangkat desa, bukan lembaga pemerintahan desa. Administrasi internal organisasi dipisahkan dari administrasi resmi pemerintahan desa.<br/>
-          Referensi regulasi: UU No. 6/2014 • UU No. 3/2024 • PP No. 16/2026 (diverifikasi saat implementasi) • AD/ART PPDI • UU No. 27/2022 (PDP).<br/>
-          <span class="hero-copyright">&copy; 2026 Hak Cipta <strong>Wawan Fauzi Kurniawan, S.H.</strong> — Seluruh hak dilindungi.</span>
-        </div>
-      </section>
-
-      <section class="login-panel">
-        <div class="login-card">
-          <div class="tricolor-rule"></div>
-          <div class="login-card-inner">
-            <div class="login-card-head">
-              <div>
-                <h2>Masuk ke Portal</h2>
-                <p class="lead">Gunakan email atau pilih peran akses RBAC di bawah.</p>
-              </div>
-              <button type="button" class="btn btn-gold-outline btn-xs" onclick="PPDIApp.openVerifyModal()">
-                ${S.icon("qr", 13)} <span>Cek KTA</span>
-              </button>
-            </div>
-            <div class="login-theme-row">
-              <span class="text-muted" style="font-size:11.5px;font-weight:600">Mode Tampilan:</span>
-              <div class="theme-switcher" role="group" aria-label="Pilih mode tampilan">
-                <button type="button" class="theme-btn" data-set-theme="light"><span>Siang</span></button>
-                <button type="button" class="theme-btn" data-set-theme="dim"><span>Redup</span></button>
-                <button type="button" class="theme-btn" data-set-theme="dark"><span>Malam</span></button>
-              </div>
+        <div class="auth-card">
+          <div class="auth-accent-bar"></div>
+          <div class="auth-card-body">
+            <div class="auth-brand">
+              <img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" class="auth-logo" />
+              <h1>${S.esc(org.name)}</h1>
+              <p>${S.esc(org.regency)}, ${S.esc(org.province)}</p>
             </div>
 
-            <form id="login-form" class="mb-16">
+            <div id="login-error" class="callout danger hidden mb-12" style="font-size:12.5px"></div>
+
+            <form id="login-form" autocomplete="on">
               <div class="form-group mb-12">
-                <label class="form-label">Email Akun</label>
-                <input id="login-email" type="email" class="form-control" value="admin@ppdi-cihaurbeuti.org" required />
+                <label class="form-label" for="login-identifier">Username atau Email</label>
+                <input id="login-identifier" name="identifier" type="text" class="form-control" placeholder="Masukkan username atau email" autocomplete="username" required />
               </div>
-              <div class="form-group mb-12">
-                <label class="form-label">Kata Sandi</label>
-                <input id="login-pass" type="password" class="form-control" value="ppdi2026" required />
+              <div class="form-group mb-16">
+                <label class="form-label" for="login-pass">Kata Sandi</label>
+                <div class="password-field">
+                  <input id="login-pass" name="password" type="password" class="form-control" placeholder="Masukkan kata sandi" autocomplete="current-password" required />
+                  <button type="button" id="toggle-pw-btn" class="pw-eye-btn" aria-label="Tampilkan kata sandi">${S.icon("eye", 17)}</button>
+                </div>
               </div>
-              <button type="submit" class="btn btn-primary btn-block">Masuk ke Dashboard</button>
+              <button type="submit" class="btn btn-primary btn-block btn-lg">Masuk</button>
             </form>
 
-            <div style="border-top:1px solid var(--border);padding-top:14px">
-              <div class="flex justify-between items-center">
-                <strong style="font-size:11px;letter-spacing:.06em;color:var(--navy-800);text-transform:uppercase">Akses Cepat (7 Peran RBAC)</strong>
-                <span class="badge badge-gold">Siap Pakai</span>
-              </div>
-              <div class="demo-roles-grid">
-                ${st.users.map((u) => `
-                  <button type="button" class="demo-role-btn" onclick="PPDIApp.quickLogin('${u.id}')">
-                    <span class="demo-role-icon">${S.icon(ROLE_ICON[u.role] || "user", 15)}</span>
-                    <div style="min-width:0">
-                      <strong>${S.esc(S.ROLE_LABELS[u.role])}</strong>
-                      <span>${S.esc(u.name)}${u.villageId && u.role === "pengurus_desa" ? ` • ${S.esc(S.villageName(u.villageId))}` : ""}</span>
-                    </div>
-                  </button>`).join("")}
-              </div>
+            <div class="auth-help-note">
+              Akun pengguna dibuat oleh <strong>Super Admin</strong>. Hubungi pengurus kecamatan bila belum memiliki akun atau lupa kata sandi.
+            </div>
+
+            <div class="auth-links">
+              <button type="button" class="auth-link-btn" onclick="PPDIApp.openVerifyModal()">
+                ${S.icon("qr", 15)} <span>Verifikasi KTA</span>
+              </button>
+              <span class="auth-dot">•</span>
+              <button type="button" class="auth-link-btn" onclick="PPDIApp.triggerInstall()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Pasang Aplikasi</span>
+              </button>
             </div>
           </div>
         </div>
-      </section>
+
+        <footer class="auth-footer">
+          <div>PPDI — Organisasi profesi perangkat desa, bukan lembaga pemerintahan desa.</div>
+          <div>&copy; 2026 Wawan Fauzi Kurniawan, S.H.</div>
+        </footer>
+      </div>
     `;
+
+    document.getElementById("toggle-pw-btn").addEventListener("click", () => {
+      const pw = document.getElementById("login-pass");
+      pw.type = pw.type === "password" ? "text" : "password";
+    });
 
     document.getElementById("login-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      const email = document.getElementById("login-email").value.trim().toLowerCase();
-      const found = st.users.find((u) => u.email.toLowerCase() === email);
-      if (!found) return UI.toast("Email tidak ditemukan pada akun demo.", "error");
-      quickLogin(found.id);
+      const errBox = document.getElementById("login-error");
+      const id = document.getElementById("login-identifier").value;
+      const pw = document.getElementById("login-pass").value;
+      const res = S.authenticate(id, pw);
+      if (!res.ok) {
+        errBox.textContent = res.message;
+        errBox.classList.remove("hidden");
+        return;
+      }
+      errBox.classList.add("hidden");
+      currentPage = "dashboard";
+      renderShell();
+      if (res.user.mustChangePassword) {
+        setTimeout(() => openOwnProfileModal(true), 220);
+      }
     });
+
     loginView.querySelectorAll("[data-set-theme]").forEach((btn) => {
       btn.addEventListener("click", () => setTheme(btn.dataset.setTheme, false));
     });
     applyThemeUI();
   }
 
-  function quickLogin(userId) {
-    if (!S.loginByUserId(userId)) return;
-    currentPage = "dashboard";
-    renderShell();
+  function logout() {
+    S.logout();
+    document.getElementById("user-dropdown").classList.add("hidden");
+    renderLogin();
   }
-
-  function logout() { S.logout(); renderLogin(); }
 
   function renderShell() {
     const u = S.getCurrentUser();
@@ -236,6 +197,7 @@
     renderSidebar();
     renderMobileBottomNav();
     updateNotifBadge();
+    applyThemeUI();
     navigate(currentPage);
   }
 
@@ -256,18 +218,29 @@
         <span>${it.label}</span>
         ${badge ? `<span class="nav-pill">${badge}</span>` : ""}
       </button>`;
-    }).join("");
+    }).join("") + `
+      <div class="nav-section-label mobile-only-nav">Akun &amp; Tampilan</div>
+      <button type="button" class="nav-item mobile-only-nav" id="drawer-verify-btn">${S.icon("qr")}<span>Verifikasi KTA</span></button>
+      <button type="button" class="nav-item mobile-only-nav" id="drawer-install-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Pasang Aplikasi</span></button>
+      <button type="button" class="nav-item mobile-only-nav" id="drawer-profile-btn">${S.icon("user")}<span>Profil &amp; Sandi</span></button>
+    `;
 
     nav.querySelectorAll("[data-nav]").forEach((btn) => {
       btn.addEventListener("click", () => { closeMobileSidebar(); navigate(btn.dataset.nav); });
     });
+    const vb = document.getElementById("drawer-verify-btn");
+    if (vb) vb.addEventListener("click", () => { closeMobileSidebar(); openVerifyModal(); });
+    const ib = document.getElementById("drawer-install-btn");
+    if (ib) ib.addEventListener("click", () => { closeMobileSidebar(); triggerInstall(); });
+    const pb = document.getElementById("drawer-profile-btn");
+    if (pb) pb.addEventListener("click", () => { closeMobileSidebar(); openOwnProfileModal(false); });
   }
 
   function renderMobileBottomNav() {
     const box = document.getElementById("mobile-bottom-nav");
     if (!box) return;
     const items = [
-      { id: "dashboard", label: "Home",     icon: S.icon("home") },
+      { id: "dashboard", label: "Beranda",  icon: S.icon("home") },
       { id: "anggota",   label: "Anggota",  icon: S.icon("users") },
       { id: "agenda",    label: "Agenda",   icon: S.icon("calendar") },
       { id: "advokasi",  label: "Advokasi", icon: S.icon("shield") }
@@ -278,7 +251,7 @@
       </button>`).join("") +
       `<button type="button" class="mbn-item" id="mbn-more-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        <span>Menu</span>
+        <span>Lainnya</span>
       </button>`;
     box.querySelectorAll("[data-mbn]").forEach((b) => b.addEventListener("click", () => navigate(b.dataset.mbn)));
     document.getElementById("mbn-more-btn").addEventListener("click", openMobileSidebar);
@@ -354,45 +327,120 @@
 
   function openNotif(link) { document.getElementById("notif-dropdown").classList.add("hidden"); if (link) navigate(link); }
 
+  // Menu Akun (tanpa ganti peran bebas — akun terikat sesuai RBAC!)
   function toggleUserDropdown() {
     const dd = document.getElementById("user-dropdown");
     document.getElementById("notif-dropdown").classList.add("hidden");
     if (!dd.classList.contains("hidden")) { dd.classList.add("hidden"); return; }
     const u = S.getCurrentUser();
-    const st = S.getState();
+    const curT = getTheme();
     dd.innerHTML = `
-      <div class="dropdown-head" style="flex-direction:column;align-items:flex-start;gap:2px">
+      <div class="dropdown-head" style="flex-direction:column;align-items:flex-start;gap:3px">
         <span>${S.esc(u.name)}</span>
-        <small style="font-weight:500;color:var(--muted)">${S.esc(u.email)}</small>
+        <small style="font-weight:600;color:var(--gold-700)">${S.esc(S.ROLE_LABELS[u.role])}${u.villageId && u.role === "pengurus_desa" ? ` • Desa ${S.esc(S.villageName(u.villageId))}` : ""}</small>
+        <small style="font-weight:500;color:var(--muted)">@${S.esc(u.username || u.email)}</small>
       </div>
-      <div style="padding:8px 15px 4px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Ganti Peran Akses (RBAC)</div>
-      ${st.users.map((usr) => `<button type="button" class="dropdown-item" onclick="PPDIApp.switchRole('${usr.id}')">
-        <span style="width:16px;color:var(--gold-600);font-weight:800">${usr.id === u.id ? "✓" : ""}</span>
-        <span>${S.esc(S.ROLE_LABELS[usr.role])}</span>
-      </button>`).join("")}
+      <div style="padding:9px 14px;border-bottom:1px solid var(--border)">
+        <div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Mode Tampilan</div>
+        <div class="theme-switcher" style="width:100%;justify-content:space-between">
+          <button type="button" class="theme-btn ${curT === "light" ? "active" : ""}" style="flex:1;justify-content:center" onclick="PPDIApp.setTheme('light',false); document.getElementById('user-dropdown').classList.add('hidden')">Siang</button>
+          <button type="button" class="theme-btn ${curT === "dim" ? "active" : ""}" style="flex:1;justify-content:center" onclick="PPDIApp.setTheme('dim',true); document.getElementById('user-dropdown').classList.add('hidden')">Redup</button>
+          <button type="button" class="theme-btn ${curT === "dark" ? "active" : ""}" style="flex:1;justify-content:center" onclick="PPDIApp.setTheme('dark',false); document.getElementById('user-dropdown').classList.add('hidden')">Malam</button>
+        </div>
+      </div>
+      <button type="button" class="dropdown-item" onclick="document.getElementById('user-dropdown').classList.add('hidden'); PPDIApp.openOwnProfileModal(false)">
+        ${S.icon("user", 16)} <span>Profil &amp; Ganti Kata Sandi</span>
+      </button>
+      <button type="button" class="dropdown-item" onclick="document.getElementById('user-dropdown').classList.add('hidden'); PPDIApp.openVerifyModal()">
+        ${S.icon("qr", 16)} <span>Verifikasi KTA QR</span>
+      </button>
+      <button type="button" class="dropdown-item" onclick="document.getElementById('user-dropdown').classList.add('hidden'); PPDIApp.triggerInstall()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Pasang Aplikasi</span>
+      </button>
       <div class="dropdown-divider"></div>
-      <button type="button" class="dropdown-item text-danger" onclick="PPDIApp.logout()">Keluar dari Akun</button>`;
+      <button type="button" class="dropdown-item text-danger" onclick="PPDIApp.logout()">Keluar</button>`;
     dd.classList.remove("hidden");
   }
 
-  function switchRole(userId) {
-    document.getElementById("user-dropdown").classList.add("hidden");
-    quickLogin(userId);
-    UI.toast(`Beralih ke peran ${S.ROLE_LABELS[S.getCurrentUser().role]}.`, "info");
+  // Modal Ubah Profil & Kata Sandi Sendiri (berlaku untuk semua role)
+  function openOwnProfileModal(isFirstTimeReminder) {
+    const u = S.getCurrentUser();
+    if (!u) return;
+    UI.openModal({
+      title: "Profil & Ganti Kata Sandi Saya",
+      size: "sm",
+      body: `
+        ${isFirstTimeReminder ? `<div class="callout warn mb-12" style="font-size:12.3px"><strong>Demi keamanan akun:</strong> Anda masih memakai kata sandi awal. Silakan ganti dengan kata sandi pribadi Anda sekarang.</div>` : ""}
+        <div id="profile-err" class="callout danger hidden mb-12" style="font-size:12.3px"></div>
+        <form id="own-profile-form">
+          <div class="form-group mb-12">
+            <label class="form-label">Peran (ditetapkan Super Admin)</label>
+            <input class="form-control" value="${S.esc(S.ROLE_LABELS[u.role])}" readonly />
+          </div>
+          <div class="form-group mb-12">
+            <label class="form-label">Nama Lengkap</label>
+            <input name="name" class="form-control" required value="${S.esc(u.name)}" />
+          </div>
+          <div class="form-group mb-12">
+            <label class="form-label">Email</label>
+            <input name="email" type="email" class="form-control" value="${S.esc(u.email || "")}" />
+          </div>
+          <div class="form-group mb-12">
+            <label class="form-label">No. WhatsApp / Telepon</label>
+            <input name="phone" class="form-control" value="${S.esc(u.phone || "")}" placeholder="08xxxxxxxxxx" />
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:8px">
+            <div class="fw-700 mb-8" style="font-size:12.5px;color:var(--navy-900)">Ubah Kata Sandi (Opsional)</div>
+            <div class="form-group mb-12">
+              <label class="form-label">Kata Sandi Saat Ini</label>
+              <input name="currentPassword" type="password" class="form-control" autocomplete="current-password" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kata Sandi Baru (min. 6 karakter)</label>
+              <input name="newPassword" type="password" class="form-control" autocomplete="new-password" minlength="6" />
+            </div>
+          </div>
+        </form>`,
+      footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button class="btn btn-primary" onclick="PPDIApp.saveOwnProfile()">Simpan Perubahan</button>`
+    });
+  }
+
+  function saveOwnProfile() {
+    const form = document.getElementById("own-profile-form");
+    if (!form.reportValidity()) return;
+    const fd = new FormData(form);
+    const err = document.getElementById("profile-err");
+    const res = S.updateOwnProfile({
+      name: fd.get("name"),
+      email: fd.get("email"),
+      phone: fd.get("phone"),
+      currentPassword: fd.get("currentPassword"),
+      newPassword: fd.get("newPassword")
+    });
+    if (!res.ok) {
+      err.textContent = res.message;
+      err.classList.remove("hidden");
+      return;
+    }
+    UI.closeModal();
+    UI.toast("Profil berhasil diperbarui.", "success");
+    document.getElementById("user-avatar").textContent = S.initials(res.user.name);
+    document.getElementById("user-name").textContent = res.user.name;
+    rerender();
   }
 
   function openVerifyModal(prefill) {
-    const sample = S.getState().members.find((m) => m.status === "active");
     UI.openModal({
-      title: "Verifikasi Keaslian KTA Digital QR",
+      title: "Verifikasi KTA Digital QR",
       size: "sm",
       body: `
         <div class="flex items-center gap-12 mb-12" style="background:var(--navy-50);padding:10px 12px;border-radius:10px">
-          <img src="assets/logo-ppdi.png" alt="PPDI" width="42" height="42" style="object-fit:contain" />
-          <div style="font-size:12px;color:var(--ink-2)">Masukkan <strong>Nomor Anggota</strong>, <strong>Kode Token</strong>, atau tempel hasil pindai QR (contoh: <span class="mono fw-700">${S.esc(sample ? sample.memberNumber : "PPDI-CHB-01-2026-0001")}</span>).</div>
+          <img src="assets/logo-ppdi.png" alt="PPDI" width="40" height="40" style="object-fit:contain" />
+          <div style="font-size:12.2px;color:var(--ink-2)">Masukkan <strong>Nomor Anggota</strong>, <strong>Kode Token</strong>, atau tempel tautan hasil pindai QR Code.</div>
         </div>
         <div class="flex gap-8 mb-12">
-          <input id="verify-input" class="form-control mono" placeholder="Nomor anggota atau payload QR..." value="${S.esc(prefill || "")}" />
+          <input id="verify-input" class="form-control mono" placeholder="Nomor anggota / kode QR..." value="${S.esc(prefill || "")}" />
           <button type="button" class="btn btn-primary" onclick="PPDIApp.runVerifyKTA()">Cek</button>
         </div>
         <div id="verify-result"></div>`,
@@ -411,13 +459,13 @@
       (x.qrToken && (decoded.includes(x.qrToken) || raw.includes(x.qrToken)))
     );
     if (!m || m.status !== "active") {
-      out.innerHTML = `<div class="callout danger"><strong>TIDAK VALID / TIDAK AKTIF</strong><br/>Nomor anggota atau token QR tidak ditemukan pada data anggota aktif PPDI PK Kecamatan Cihaurbeuti.</div>`;
+      out.innerHTML = `<div class="callout danger"><strong>TIDAK VALID / TIDAK AKTIF</strong><br/>Nomor anggota atau token QR tidak ditemukan pada data anggota aktif.</div>`;
       return;
     }
     const age = S.calculateAge(m.birthDate);
     const ret = S.calculateRetirement60(m.birthDate);
     out.innerHTML = `<div class="callout success">
-      <strong>✓ KTA TERVERIFIKASI ASLI & AKTIF</strong>
+      <strong>✓ KTA TERVERIFIKASI ASLI &amp; AKTIF</strong>
       <div style="margin-top:8px;font-size:12.5px">
         <div><strong>Nama:</strong> ${S.esc(m.fullName)}</div>
         <div><strong>No. Anggota:</strong> <span class="mono">${S.esc(m.memberNumber)}</span></div>
@@ -429,7 +477,6 @@
     </div>`;
   }
 
-  // Deep-link otomatis saat Barcode / QR Code dipindai kamera HP
   function handleIncomingDeepLink() {
     const hash = (location.hash || "").replace(/^#/, "");
     const search = (location.search || "").replace(/^\?/, "");
@@ -439,10 +486,7 @@
     const absenId = params.get("absen");
     const pageParam = params.get("page");
 
-    if (pageParam && S.getCurrentUser()) {
-      navigate(pageParam);
-      return;
-    }
+    if (pageParam && S.getCurrentUser()) { navigate(pageParam); return; }
 
     if (ktaNum || ktaTok) {
       const m = S.getState().members.find((x) =>
@@ -452,18 +496,16 @@
       if (m && m.status === "active") {
         const age = S.calculateAge(m.birthDate);
         const ret = S.calculateRetirement60(m.birthDate);
-        const photoHtml = m.photoDataUrl
-          ? `<img src="${m.photoDataUrl}" alt="${S.esc(m.fullName)}" />`
-          : S.esc(S.initials(m.fullName));
+        const photoHtml = m.photoDataUrl ? `<img src="${m.photoDataUrl}" alt="${S.esc(m.fullName)}" />` : S.esc(S.initials(m.fullName));
         UI.openModal({
-          title: "Verifikasi Resmi KTA Digital PPDI",
+          title: "Verifikasi KTA Digital PPDI",
           size: "sm",
           body: `
             <div class="text-center mb-12">
-              <img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" width="60" height="60" style="object-fit:contain" />
-              <div class="mt-8"><span class="badge badge-success" style="font-size:12px">✓ KTA ASLI &amp; ANGGOTA AKTIF</span></div>
+              <img src="assets/logo-ppdi.png" alt="Logo PPDI" width="56" height="56" style="object-fit:contain" />
+              <div class="mt-8"><span class="badge badge-success">✓ KTA ASLI &amp; ANGGOTA AKTIF</span></div>
             </div>
-            <div class="flex items-center gap-12 mb-12" style="background:var(--navy-50);padding:12px;border-radius:12px;border:1px solid var(--border)">
+            <div class="flex items-center gap-12 mb-12" style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border)">
               <div class="avatar-circle avatar-lg">${photoHtml}</div>
               <div>
                 <div class="fw-700" style="font-size:15px;color:var(--navy-900)">${S.esc(m.fullName)}</div>
@@ -473,23 +515,21 @@
             </div>
             <div class="grid-2" style="gap:8px;font-size:12.5px">
               <div style="background:var(--navy-50);padding:9px;border-radius:9px"><span class="text-muted" style="font-size:11px;display:block">Umur Saat Ini</span><strong>${age ? S.esc(age.label) : "—"}</strong></div>
-              <div style="background:var(--navy-50);padding:9px;border-radius:9px"><span class="text-muted" style="font-size:11px;display:block">Masa Jabatan s.d. 60 Thn</span><strong>${ret ? S.esc(ret.dateStr) : "—"}</strong></div>
+              <div style="background:var(--navy-50);padding:9px;border-radius:9px"><span class="text-muted" style="font-size:11px;display:block">Batas Usia 60 Thn</span><strong>${ret ? S.esc(ret.dateStr) : "—"}</strong></div>
             </div>
-            ${ret ? `<div class="mt-8 text-center">${ret.badgeHtml}</div>` : ""}
-            <p class="form-help text-center mt-12 mb-0">Data pribadi sensitif (NIK, HP, alamat) disembunyikan sesuai UU PDP No. 27/2022.</p>`,
-          footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Buka Aplikasi PPDI</button>`
+            ${ret ? `<div class="mt-8 text-center">${ret.badgeHtml}</div>` : ""}`,
+          footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Tutup</button>`
         });
       } else {
         UI.openModal({
           title: "Verifikasi KTA Digital PPDI",
           size: "sm",
-          body: `<div class="callout danger"><strong>KTA TIDAK DITEMUKAN / TIDAK AKTIF</strong><br/>Kode QR (<span class="mono">${S.esc(ktaNum || ktaTok)}</span>) tidak terdaftar pada data anggota aktif perangkat ini. Jika QR diterbitkan di perangkat lain, pastikan aplikasi sudah terhubung pada URL server/hosting bersama.</div>`,
-          footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Lanjut ke Aplikasi</button>`
+          body: `<div class="callout danger"><strong>KTA TIDAK DITEMUKAN</strong><br/>Kode QR (<span class="mono">${S.esc(ktaNum || ktaTok)}</span>) tidak terdaftar pada data anggota aktif perangkat ini.</div>`,
+          footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Tutup</button>`
         });
       }
       return;
     }
-
     if (absenId && S.getCurrentUser()) {
       navigate("agenda");
       setTimeout(() => P.openAbsensiQR(absenId), 60);
@@ -545,52 +585,32 @@
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
       deferredInstallPrompt.userChoice.then((res) => {
-        if (res && res.outcome === "accepted") {
-          UI.toast("Aplikasi PPDI PK Cihaurbeuti berhasil dipasang!", "success");
-        }
+        if (res && res.outcome === "accepted") UI.toast("Aplikasi berhasil dipasang.", "success");
         deferredInstallPrompt = null;
       });
       return;
     }
     const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
-    if (isStandalone) {
-      return UI.toast("Aplikasi sudah terpasang dan sedang berjalan dalam mode aplikasi.", "success");
-    }
+    if (isStandalone) return UI.toast("Aplikasi sudah terpasang di perangkat ini.", "success");
     UI.openModal({
-      title: "Pasang Seperti Aplikasi Android & Laptop",
+      title: "Pasang Aplikasi di HP & Laptop",
       size: "sm",
       body: `
-        <div class="text-center mb-12">
-          <img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" width="60" height="60" style="object-fit:contain" />
-          <div class="fw-700 mt-8" style="color:var(--navy-900)">PPDI PK Kecamatan Cihaurbeuti</div>
-          <div class="form-help">Tanpa Android Studio &amp; bisa dipakai layar penuh</div>
+        <div class="callout gold mb-12" style="font-size:12.5px">
+          <strong>Android (Chrome):</strong> Ketuk menu <strong>⋮</strong> → <strong>Install aplikasi / Tambahkan ke layar utama</strong>.
         </div>
-        <div class="callout gold mb-12" style="font-size:12.3px">
-          <strong>Android (Chrome):</strong> Buka URL Cloudflare aplikasi → ketuk menu <strong>⋮</strong> → pilih <strong>Install aplikasi / Tambahkan ke layar utama</strong>.
+        <div class="callout mb-12" style="font-size:12.5px">
+          <strong>iPhone / iPad (Safari):</strong> Ketuk tombol <strong>Bagikan</strong> → <strong>Tambah ke Layar Utama</strong>.
         </div>
-        <div class="callout mb-12" style="font-size:12.3px">
-          <strong>iPhone / iPad (Safari):</strong> Ketuk ikon <strong>Bagikan</strong> → pilih <strong>Tambah ke Layar Utama</strong>.
-        </div>
-        <div class="callout success mb-12" style="font-size:12.3px">
-          <strong>Laptop Windows:</strong> Buka URL Cloudflare di Chrome/Edge lalu klik ikon <strong>Install</strong> di ujung kanan address bar — atau jalankan file <code>Pasang di Laptop.bat</code> di folder aplikasi untuk ikon Desktop &amp; Start Menu.
-        </div>
-        <p class="form-help mb-0">Ingin file installer <strong>.APK Android</strong> tanpa Android Studio? Setelah online di Cloudflare, masukkan URL Anda ke <strong>pwabuilder.com</strong> (gratis) untuk mengunduh APK siap pasang.</p>`,
-      footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Mengerti</button>`
+        <div class="callout success mb-0" style="font-size:12.5px">
+          <strong>Laptop (Chrome / Edge):</strong> Klik ikon <strong>Install</strong> di ujung kanan kolom alamat browser.
+        </div>`,
+      footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Tutup</button>`
     });
   }
 
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    const btn = document.getElementById("btn-install-app");
-    if (btn) btn.classList.remove("hidden");
-  });
-  window.addEventListener("appinstalled", () => {
-    deferredInstallPrompt = null;
-    const btn = document.getElementById("btn-install-app");
-    if (btn) btn.classList.add("hidden");
-    UI.toast("Aplikasi berhasil terpasang di perangkat ini!", "success");
-  });
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; });
+  window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; UI.toast("Aplikasi berhasil terpasang.", "success"); });
 
   function init() {
     document.getElementById("menu-toggle-btn").addEventListener("click", openMobileSidebar);
@@ -613,7 +633,6 @@
       }
     });
 
-    // Theme Switcher (Siang / Redup / Malam) + Slider Pelindung Mata
     document.querySelectorAll("#theme-wrap [data-set-theme]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -630,7 +649,6 @@
     if (dimSlider) dimSlider.addEventListener("input", (e) => setDimLevel(e.target.value));
     applyThemeUI();
 
-    // Keyboard shortcuts: Escape menutup modal/dropdown, '/' fokus ke pencarian cepat
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         UI.closeModal();
@@ -662,8 +680,9 @@
   }
 
   global.PPDIApp = {
-    init, quickLogin, switchRole, logout, navigate, rerender,
-    markRead, openNotif, openVerifyModal, runVerifyKTA, handleIncomingDeepLink, triggerInstall,
+    init, logout, navigate, rerender,
+    markRead, openNotif, openVerifyModal, runVerifyKTA, handleIncomingDeepLink,
+    openOwnProfileModal, saveOwnProfile, triggerInstall,
     getTheme, getDimLevel, setTheme, setDimLevel, applyThemeUI
   };
 

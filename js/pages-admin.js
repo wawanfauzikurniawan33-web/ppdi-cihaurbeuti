@@ -400,11 +400,43 @@
         </div>
         <div class="card-body">
           <div class="tabs">
-            ${[["profil","Profil Organisasi"],["tampilan","Tampilan & Mata"],["regulasi","Regulasi & Kepatuhan"],["desa","Data 11 Desa"],["rbac","Matriks RBAC"],["audit","Audit Logs"],["privasi","Privasi & Backup"]].map(([k, lbl]) => `
+            ${[["profil","Profil Organisasi"],["akun","Akun Pengguna"],["tampilan","Tampilan & Mata"],["regulasi","Regulasi"],["desa","11 Desa"],["rbac","Hak Akses"],["audit","Audit Log"],["privasi","Backup & Privasi"]].map(([k, lbl]) => `
               <button class="tab-btn ${settingsTab === k ? "active" : ""}" onclick="PPDIPages.setSettingsTab('${k}')">${lbl}</button>`).join("")}
           </div>
 
-          ${settingsTab === "tampilan" ? (() => {
+          ${settingsTab === "akun" ? `
+            <div class="flex flex-wrap justify-between items-center gap-12 mb-12">
+              <div>
+                <h4 class="mt-0 mb-0" style="color:var(--navy-900)">Kelola Akun Pengguna (${st.users.length})</h4>
+                <p class="form-help mt-0 mb-0"><strong>Super Admin hanya 1 akun.</strong> Akun Ketua, Sekretaris, Bendahara, Pengurus Desa, Anggota, dan Auditor dibuat di sini. Setiap pengguna dapat mengganti nama &amp; kata sandi sendiri setelah login.</p>
+              </div>
+              ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.openAccountForm()">+ Buat Akun Baru</button>` : ""}
+            </div>
+            <div class="callout gold mb-12" style="font-size:12px">
+              <strong>Catatan sinkronisasi lintas HP:</strong> Pada versi hosting statis GitHub Pages, akun yang dibuat tersimpan di browser perangkat ini (gunakan <strong>Backup &amp; Privasi</strong> untuk memindahkan data). Agar Ketua &amp; Anggota dapat langsung login dari HP masing-masing secara real-time, hubungkan ke database cloud (mis. Supabase Free).
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Nama</th><th>Username / Email</th><th>Peran</th><th>Desa / Status</th>${isAdmin ? "<th>Aksi</th>" : ""}</tr></thead>
+                <tbody>
+                  ${st.users.map((usr) => `<tr>
+                    <td><strong>${S.esc(usr.name)}</strong>${usr.phone ? `<div class="text-muted" style="font-size:11px">${S.esc(usr.phone)}</div>` : ""}</td>
+                    <td class="mono" style="font-size:12px">@${S.esc(usr.username || "-")}${usr.email ? `<div class="text-muted" style="font-family:inherit;font-size:11px">${S.esc(usr.email)}</div>` : ""}</td>
+                    <td><span class="badge ${usr.role === "super_admin" ? "badge-navy" : "badge-gold"}">${S.esc(S.ROLE_LABELS[usr.role])}</span></td>
+                    <td>
+                      ${usr.villageId ? `Desa ${S.esc(S.villageName(usr.villageId))} • ` : ""}
+                      ${usr.active === false ? `<span class="badge badge-danger">Nonaktif</span>` : `<span class="badge badge-success">Aktif</span>`}
+                    </td>
+                    ${isAdmin ? `<td><div class="actions-cell">
+                      <button class="btn btn-outline btn-xs" onclick="PPDIPages.promptResetPassword('${usr.id}')">Reset Sandi</button>
+                      ${usr.role !== "super_admin" ? `
+                        <button class="btn btn-ghost btn-xs" onclick="PPDIPages.toggleAccount('${usr.id}')">${usr.active === false ? "Aktifkan" : "Nonaktifkan"}</button>
+                        <button class="btn btn-ghost btn-xs text-danger" onclick="PPDIPages.removeAccount('${usr.id}')">Hapus</button>` : `<span class="badge badge-muted">Utama</span>`}
+                    </div></td>` : ""}
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>` : settingsTab === "tampilan" ? (() => {
             const curT = global.PPDIApp.getTheme();
             const curD = global.PPDIApp.getDimLevel();
             return `
@@ -673,6 +705,132 @@
     PPDIApp.rerender();
   }
 
+  function openAccountForm() {
+    const st = S.getState();
+    UI.openModal({
+      title: "Buat Akun Pengguna Baru",
+      body: `
+        <div id="acc-err" class="callout danger hidden mb-12" style="font-size:12.3px"></div>
+        <form id="acc-form" class="form-grid">
+          <div class="form-group span-2">
+            <label class="form-label">Peran Akun <span class="req">*</span></label>
+            <select id="acc-role" name="role" class="form-control">
+              <option value="ketua_pk">Ketua PPDI PK</option>
+              <option value="sekretaris">Sekretaris</option>
+              <option value="bendahara">Bendahara</option>
+              <option value="pengurus_desa">Pengurus Desa</option>
+              <option value="anggota">Anggota PPDI</option>
+              <option value="auditor">Auditor / Reviewer</option>
+            </select>
+            <span class="form-help">Super Admin dibatasi 1 akun utama (tidak dapat dibuat ulang).</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nama Lengkap <span class="req">*</span></label>
+            <input name="name" class="form-control" required placeholder="Nama pemilik akun" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">No. WhatsApp / HP</label>
+            <input name="phone" class="form-control" placeholder="08xxxxxxxxxx" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Username Login <span class="req">*</span></label>
+            <input name="username" class="form-control mono" required placeholder="contoh: ketua.chb" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email (Opsional)</label>
+            <input name="email" type="email" class="form-control" placeholder="email@contoh.id" />
+          </div>
+          <div class="form-group" id="acc-village-wrap" style="display:none">
+            <label class="form-label">Desa (Untuk Pengurus Desa)</label>
+            <select name="villageId" class="form-control">
+              ${st.villages.map((v) => `<option value="${v.id}">Desa ${S.esc(v.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group" id="acc-member-wrap" style="display:none">
+            <label class="form-label">Hubungkan ke Data Anggota</label>
+            <select name="memberId" class="form-control">
+              <option value="">— Tanpa tautan —</option>
+              ${st.members.map((m) => `<option value="${m.id}">${S.esc(m.fullName)} — ${S.esc(S.villageName(m.villageId))}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group span-2">
+            <label class="form-label">Kata Sandi Awal (min. 6 karakter) <span class="req">*</span></label>
+            <input name="password" type="text" class="form-control mono" required minlength="6" placeholder="Contoh: Ppdi2026!" />
+            <span class="form-help">Pengguna akan diminta mengganti kata sandi ini sendiri saat pertama kali masuk.</span>
+          </div>
+        </form>`,
+      footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button class="btn btn-primary" onclick="PPDIPages.saveAccount()">Buat Akun</button>`,
+      onOpen: () => {
+        const sel = document.getElementById("acc-role");
+        const sync = () => {
+          document.getElementById("acc-village-wrap").style.display = sel.value === "pengurus_desa" ? "flex" : "none";
+          document.getElementById("acc-member-wrap").style.display = (sel.value === "anggota" || sel.value === "pengurus_desa") ? "flex" : "none";
+        };
+        sel.addEventListener("change", sync);
+        sync();
+      }
+    });
+  }
+
+  function saveAccount() {
+    const form = document.getElementById("acc-form");
+    if (!form.reportValidity()) return;
+    const fd = new FormData(form);
+    const pw = fd.get("password");
+    const res = S.createAccount({
+      role: fd.get("role"),
+      name: fd.get("name"),
+      phone: fd.get("phone"),
+      username: fd.get("username"),
+      email: fd.get("email"),
+      villageId: fd.get("role") === "pengurus_desa" ? fd.get("villageId") : null,
+      memberId: fd.get("memberId") || null,
+      password: pw
+    });
+    const err = document.getElementById("acc-err");
+    if (!res.ok) { err.textContent = res.message; err.classList.remove("hidden"); return; }
+    const u = res.user;
+    const msg = `Akun PPDI PK Kecamatan Cihaurbeuti\nLink: ${S.getAppBaseUrl()}\nPeran: ${S.ROLE_LABELS[u.role]}\nUsername: ${u.username}\nKata Sandi Awal: ${pw}\n(Segera ganti kata sandi Anda setelah masuk melalui menu Profil & Sandi.)`;
+    UI.openModal({
+      title: "Akun Berhasil Dibuat",
+      size: "sm",
+      body: `
+        <p class="mt-0" style="font-size:13px">Kirimkan informasi login berikut kepada <strong>${S.esc(u.name)}</strong>:</p>
+        <pre class="mono" style="background:var(--navy-50);padding:12px;border-radius:9px;border:1px solid var(--border);font-size:12px;white-space:pre-wrap;margin:0">${S.esc(msg)}</pre>`,
+      footer: `
+        <button class="btn btn-gold" onclick="PPDIStore.copyText(this.dataset.msg,'Info login disalin!')" data-msg="${S.esc(msg)}">Salin Info Login</button>
+        <button class="btn btn-primary" onclick="PPDIUI.closeModal(); PPDIApp.rerender()">Selesai</button>`
+    });
+  }
+
+  function promptResetPassword(userId) {
+    const u = S.userById(userId);
+    if (!u) return;
+    const newPw = prompt(`Masukkan kata sandi baru untuk ${u.name} (min. 6 karakter):`);
+    if (newPw === null) return;
+    const res = S.resetAccountPassword(userId, newPw);
+    if (!res.ok) return UI.toast(res.message, "error");
+    UI.toast(`Kata sandi ${u.name} berhasil direset.`, "success");
+    PPDIApp.rerender();
+  }
+
+  function toggleAccount(userId) {
+    const res = S.toggleAccountActive(userId);
+    if (!res.ok) return UI.toast(res.message, "error");
+    UI.toast(res.active ? "Akun diaktifkan." : "Akun dinonaktifkan.", "info");
+    PPDIApp.rerender();
+  }
+
+  function removeAccount(userId) {
+    const u = S.userById(userId);
+    if (!u) return;
+    if (!confirm(`Hapus akun ${u.name} (${S.ROLE_LABELS[u.role]})?`)) return;
+    const res = S.deleteAccount(userId);
+    if (!res.ok) return UI.toast(res.message, "error");
+    UI.toast("Akun berhasil dihapus.", "info");
+    PPDIApp.rerender();
+  }
+
   function confirmReset() {
     if (!confirm("Hapus dan kosongkan seluruh data menjadi 0 (siap pakai dari awal)?")) return;
     S.resetDemoData();
@@ -721,6 +879,7 @@
     renderPelatihan, openQuiz, submitQuiz, openTrainingForm, saveTraining,
     renderLaporan, exportVillageRecapCSV,
     renderPengaturan, setSettingsTab, toggleSetting, saveOrgProfile, downloadBackup, restoreBackup, confirmReset,
+    openAccountForm, saveAccount, promptResetPassword, toggleAccount, removeAccount,
     openAnnouncementForm, saveAnnouncement
   });
 })(window);

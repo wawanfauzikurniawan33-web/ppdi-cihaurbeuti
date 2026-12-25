@@ -5,9 +5,59 @@
 (function (global) {
   "use strict";
 
-  const STORAGE_KEY = "ppdi_chb_clean_v2";
-  const LEGACY_STORAGE_KEYS = ["ppdi_chb_state_v1"];
+  const STORAGE_KEY = "ppdi_chb_prod_v3";
+  const LEGACY_STORAGE_KEYS = ["ppdi_chb_state_v1", "ppdi_chb_clean_v2"];
   const SESSION_KEY = "ppdi_chb_session_user_id";
+
+  // Pure-JS FIPS 180-4 SHA-256 (sinkron, bekerja di HTTPS maupun file://)
+  function sha256(str) {
+    const K = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    const bytes = Array.from(new TextEncoder().encode(String(str)));
+    const bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while ((bytes.length % 64) !== 56) bytes.push(0);
+    const hi = Math.floor(bitLen / 0x100000000), lo = bitLen >>> 0;
+    for (let i = 3; i >= 0; i--) bytes.push((hi >>> (i * 8)) & 0xff);
+    for (let i = 3; i >= 0; i--) bytes.push((lo >>> (i * 8)) & 0xff);
+    let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < bytes.length; o += 64) {
+      const W = new Array(64);
+      for (let i = 0; i < 16; i++) {
+        W[i] = ((bytes[o+i*4]<<24)|(bytes[o+i*4+1]<<16)|(bytes[o+i*4+2]<<8)|bytes[o+i*4+3]) >>> 0;
+      }
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(7,W[i-15]) ^ rotr(18,W[i-15]) ^ (W[i-15]>>>3);
+        const s1 = rotr(17,W[i-2]) ^ rotr(19,W[i-2]) ^ (W[i-2]>>>10);
+        W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+      }
+      let [a,b,c,d,e,f,g,h] = H;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(6,e) ^ rotr(11,e) ^ rotr(25,e);
+        const ch = (e & f) ^ ((~e) & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+        const S0 = rotr(2,a) ^ rotr(13,a) ^ rotr(22,a);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H = [(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];
+    }
+    return H.map((v) => v.toString(16).padStart(8, "0")).join("");
+  }
+
+  function hashPassword(password, salt) {
+    return sha256(`${salt}:${password}`);
+  }
 
   const ROLE_LABELS = {
     super_admin:   "Super Admin",
@@ -140,6 +190,126 @@
   function getCurrentUser() {
     if (!currentUserId) return null;
     return state.users.find((u) => u.id === currentUserId) || null;
+  }
+
+  function authenticate(identifier, password) {
+    const id = String(identifier || "").trim().toLowerCase();
+    const pw = String(password || "");
+    if (!id || !pw) return { ok: false, message: "Masukkan email/username dan kata sandi." };
+    const u = state.users.find((x) =>
+      (x.email && x.email.toLowerCase() === id) ||
+      (x.username && x.username.toLowerCase() === id)
+    );
+    if (!u) return { ok: false, message: "Akun tidak ditemukan. Hubungi Super Admin untuk pembuatan akun." };
+    if (u.active === false) return { ok: false, message: "Akun ini sedang dinonaktifkan oleh Super Admin." };
+    const checkHash = hashPassword(pw, u.passwordSalt || "");
+    if (checkHash !== u.passwordHash) return { ok: false, message: "Kata sandi salah." };
+    currentUserId = u.id;
+    localStorage.setItem(SESSION_KEY, u.id);
+    logAudit("LOGIN", "auth", `${u.name} (${ROLE_LABELS[u.role]}) masuk ke aplikasi.`);
+    saveState();
+    return { ok: true, user: u };
+  }
+
+  function createAccount(data) {
+    if (!can("pengaturan", "manage")) return { ok: false, message: "Hanya Super Admin yang dapat membuat akun." };
+    if (data.role === "super_admin") return { ok: false, message: "Super Admin hanya boleh satu akun." };
+    const username = String(data.username || "").trim().toLowerCase();
+    const email = String(data.email || "").trim().toLowerCase();
+    const name = String(data.name || "").trim();
+    const password = String(data.password || "");
+    if (!name || (!username && !email) || password.length < 6) {
+      return { ok: false, message: "Lengkapi nama, username/email, dan kata sandi minimal 6 karakter." };
+    }
+    const dup = state.users.some((x) =>
+      (username && x.username && x.username.toLowerCase() === username) ||
+      (email && x.email && x.email.toLowerCase() === email)
+    );
+    if (dup) return { ok: false, message: "Username atau email sudah digunakan akun lain." };
+    const salt = uid("slt");
+    const newUser = {
+      id: uid("u"),
+      name,
+      username: username || email.split("@")[0],
+      email: email || "",
+      role: data.role,
+      villageId: data.role === "pengurus_desa" ? data.villageId : (data.villageId || null),
+      memberId: data.memberId || null,
+      phone: String(data.phone || "").trim(),
+      active: true,
+      mustChangePassword: true,
+      passwordSalt: salt,
+      passwordHash: hashPassword(password, salt),
+      createdAt: new Date().toISOString()
+    };
+    state.users.push(newUser);
+    logAudit("CREATE_ACCOUNT", "users", `Membuat akun ${newUser.name} (${ROLE_LABELS[newUser.role]}) — @${newUser.username}.`);
+    saveState();
+    return { ok: true, user: newUser };
+  }
+
+  function updateOwnProfile(data) {
+    const u = getCurrentUser();
+    if (!u) return { ok: false, message: "Sesi tidak valid." };
+    const name = String(data.name || "").trim();
+    const email = String(data.email || "").trim().toLowerCase();
+    const phone = String(data.phone || "").trim();
+    if (!name) return { ok: false, message: "Nama tidak boleh kosong." };
+    if (email && state.users.some((x) => x.id !== u.id && x.email && x.email.toLowerCase() === email)) {
+      return { ok: false, message: "Email sudah digunakan akun lain." };
+    }
+    if (data.newPassword) {
+      if (String(data.newPassword).length < 6) return { ok: false, message: "Kata sandi baru minimal 6 karakter." };
+      if (!data.currentPassword || hashPassword(data.currentPassword, u.passwordSalt || "") !== u.passwordHash) {
+        return { ok: false, message: "Kata sandi saat ini tidak sesuai." };
+      }
+      const newSalt = uid("slt");
+      u.passwordSalt = newSalt;
+      u.passwordHash = hashPassword(data.newPassword, newSalt);
+      u.mustChangePassword = false;
+    }
+    u.name = name;
+    u.email = email;
+    u.phone = phone;
+    logAudit("UPDATE_PROFILE", "users", `${u.name} memperbarui profil${data.newPassword ? " & kata sandi" : ""}.`);
+    saveState();
+    return { ok: true, user: u };
+  }
+
+  function resetAccountPassword(userId, newPassword) {
+    if (!can("pengaturan", "manage")) return { ok: false, message: "Akses ditolak." };
+    const u = userById(userId);
+    if (!u) return { ok: false, message: "Akun tidak ditemukan." };
+    if (String(newPassword || "").length < 6) return { ok: false, message: "Kata sandi baru minimal 6 karakter." };
+    const salt = uid("slt");
+    u.passwordSalt = salt;
+    u.passwordHash = hashPassword(newPassword, salt);
+    u.mustChangePassword = true;
+    logAudit("RESET_PASSWORD", "users", `Super Admin mereset kata sandi akun ${u.name}.`);
+    saveState();
+    return { ok: true };
+  }
+
+  function toggleAccountActive(userId) {
+    if (!can("pengaturan", "manage")) return { ok: false, message: "Akses ditolak." };
+    const u = userById(userId);
+    if (!u) return { ok: false, message: "Akun tidak ditemukan." };
+    if (u.role === "super_admin") return { ok: false, message: "Akun Super Admin utama tidak dapat dinonaktifkan." };
+    u.active = u.active === false ? true : false;
+    logAudit("UPDATE_ACCOUNT", "users", `${u.active ? "Mengaktifkan" : "Menonaktifkan"} akun ${u.name}.`);
+    saveState();
+    return { ok: true, active: u.active };
+  }
+
+  function deleteAccount(userId) {
+    if (!can("pengaturan", "manage")) return { ok: false, message: "Akses ditolak." };
+    const u = userById(userId);
+    if (!u) return { ok: false, message: "Akun tidak ditemukan." };
+    if (u.role === "super_admin") return { ok: false, message: "Akun Super Admin utama tidak dapat dihapus." };
+    state.users = state.users.filter((x) => x.id !== userId);
+    logAudit("DELETE_ACCOUNT", "users", `Menghapus akun ${u.name} (${ROLE_LABELS[u.role]}).`);
+    saveState();
+    return { ok: true };
   }
 
   function loginByUserId(userId) {
@@ -628,7 +798,8 @@
 
   global.PPDIStore = {
     ROLE_LABELS, PERMISSIONS, icon,
-    getState, saveState, getCurrentUser, loginByUserId, logout,
+    getState, saveState, getCurrentUser, authenticate, loginByUserId, logout,
+    createAccount, updateOwnProfile, resetAccountPassword, toggleAccountActive, deleteAccount, hashPassword,
     can, getVisibleMembers, getVisibleComplaints,
     villageName, memberById, userById,
     logAudit, pushNotification, getMyNotifications, getUnreadCount, markAllNotifsRead,

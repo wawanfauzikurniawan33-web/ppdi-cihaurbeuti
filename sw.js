@@ -1,5 +1,5 @@
 /* Service Worker — Offline Shell Cache untuk PWA PPDI PK Kecamatan Cihaurbeuti */
-const CACHE_NAME = "ppdi-chb-v13";
+const CACHE_NAME = "ppdi-chb-v14";
 const ASSETS = [
   "./",
   "./index.html",

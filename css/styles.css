@@ -1840,7 +1840,223 @@ html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
   .mbn-item svg { width: 18px; height: 18px; }
 }
 
-/* Layar Laptop / Desktop Lebar (>= 1440px) */
+/* ============================================================================
+   REVISI TAMPILAN RESMI (NON-AI) & RESPONSIF HP / TABLET / DESKTOP
+   ============================================================================ */
+
+/* Sembunyikan item khusus drawer mobile pada layar desktop */
+.nav-item.mobile-only-nav, .nav-section-label.mobile-only-nav { display: none; }
+
+/* ---- LAYAR LOGIN RESMI & TENANG (ALA APLIKASI ORGANISASI / PEMERINTAHAN) ---- */
+.login-screen { display: block !important; min-height: 100vh; min-height: 100dvh; background: var(--bg); }
+.auth-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px 24px;
+  position: relative;
+  background: linear-gradient(180deg, #0B2354 0%, #0B2354 34%, var(--bg) 34%, var(--bg) 100%);
+}
+html[data-theme="dim"] .auth-page {
+  background: linear-gradient(180deg, #243045 0%, #243045 34%, var(--bg) 34%, var(--bg) 100%);
+}
+html[data-theme="dark"] .auth-page {
+  background: linear-gradient(180deg, #040914 0%, #040914 34%, var(--bg) 34%, var(--bg) 100%);
+}
+.auth-topbar {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+}
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 14px 34px rgba(7, 22, 54, 0.14);
+  overflow: hidden;
+  margin-top: 32px;
+}
+.auth-accent-bar {
+  height: 4px;
+  background: linear-gradient(90deg, var(--gold-500) 0% 60%, var(--red-600) 60% 100%);
+}
+.auth-card-body { padding: 28px 26px 24px; }
+.auth-brand { text-align: center; margin-bottom: 22px; }
+.auth-logo { width: 78px; height: 78px; object-fit: contain; display: block; margin: 0 auto 12px; }
+.auth-brand h1 { margin: 0; font-size: 19px; font-weight: 800; color: var(--navy-900); letter-spacing: -0.015em; line-height: 1.25; }
+.auth-brand p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.password-field { position: relative; display: flex; align-items: center; }
+.password-field .form-control { padding-right: 42px; }
+.pw-eye-btn {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; border: none; background: transparent;
+  color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px;
+}
+.pw-eye-btn:hover { background: var(--navy-50); color: var(--navy-900); }
+.btn-lg { height: 44px; font-size: 14px; font-weight: 700; }
+.auth-help-note {
+  margin-top: 14px;
+  font-size: 11.8px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.45;
+}
+.auth-links {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.auth-link-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: none; background: transparent; color: var(--navy-800);
+  font-size: 12.4px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 7px;
+}
+.auth-link-btn:hover { background: var(--navy-50); }
+.auth-dot { color: var(--border-strong); }
+.auth-footer {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 11.4px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+html[data-theme="dark"] .auth-card { background: #0F1B33; border-color: #21355C; }
+html[data-theme="dark"] .auth-brand h1 { color: #EEF3FC; }
+html[data-theme="dark"] .auth-link-btn { color: var(--gold-400); }
+
+/* ---- HALUSKAN & BERSIHKAN GAYA UTAMA (LEBIH FORMAL, TIDAK RAMAI) ---- */
+.chart-card::before {
+  height: 3px;
+  background: linear-gradient(90deg, var(--navy-800) 0% 70%, var(--gold-500) 70% 100%);
+}
+.page-watermark { opacity: 0.036; }
+html[data-theme="dark"] .page-watermark { opacity: 0.055; }
+.hero-banner {
+  background: var(--navy-900);
+  border: 1px solid rgba(229, 181, 38, 0.35);
+  box-shadow: var(--shadow-sm);
+}
+.hero-banner h2 { color: #FFFFFF; font-size: 18.5px; }
+.hero-banner p { color: rgba(255,255,255,0.82); }
+.logo-seal-hero { width: 62px; height: 62px; }
+.bar-chart-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.bar-chart-wrap > svg { min-width: 540px; display: block; }
+
+/* ---- TABLET (641px - 1024px) ---- */
+@media (max-width: 1024px) {
+  .search-wrap { display: none; }
+  .date-pill { display: none !important; }
+  .topbar { padding: 0 16px; }
+}
+@media (min-width: 641px) and (max-width: 1024px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .village-folder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .corner-wallpaper { display: none; }
+  .app-footer { padding-right: 18px; }
+}
+
+/* ---- HP / SMARTPHONE (<= 640px) — ALA APLIKASI ANDROID NATIVE ---- */
+@media (max-width: 640px) {
+  .nav-item.mobile-only-nav { display: flex; }
+  .nav-section-label.mobile-only-nav { display: block; }
+  .theme-wrap, #btn-install-app, #btn-verify-kta { display: none !important; }
+  .corner-wallpaper { display: none !important; }
+  .page-watermark { width: 240px; height: 240px; opacity: 0.03; }
+  .topbar {
+    height: 58px;
+    padding: 0 10px 0 8px;
+    padding-top: env(safe-area-inset-top, 0px);
+    gap: 8px;
+  }
+  .topbar-left { flex: 1; min-width: 0; gap: 6px; }
+  .topbar-right { gap: 4px; flex-shrink: 0; }
+  .page-title { font-size: 16px; }
+  .page-subtitle { display: none; }
+  .user-chip { border: none; padding: 2px; background: transparent; }
+  .notif-dropdown {
+    position: fixed;
+    top: 62px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+  }
+  .user-dropdown {
+    position: fixed;
+    top: 62px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+  }
+  .page-content {
+    padding: 12px 12px calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
+  }
+  .app-footer {
+    padding: 12px 12px calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 12px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .footer-brand { align-items: flex-start; }
+  .mobile-bottom-nav {
+    height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Hero lebih ringkas di HP */
+  .hero-banner { padding: 15px 14px; gap: 12px; margin-bottom: 12px; border-radius: 14px; }
+  .hero-banner-main { flex-direction: row; align-items: center; gap: 12px; }
+  .logo-seal-hero { width: 48px; height: 48px; }
+  .hero-banner h2 { font-size: 15.5px; line-height: 1.25; }
+  .hero-banner p { font-size: 12px; line-height: 1.4; }
+  .hero-banner-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hero-banner-actions .btn { width: 100%; padding: 0 10px; font-size: 12.2px; }
+
+  /* Kartu statistik 2x2 kompak seperti aplikasi mobile modern */
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+  .stat-card { padding: 12px 12px; gap: 8px; border-radius: 12px; }
+  .stat-label { font-size: 10.2px; line-height: 1.25; }
+  .stat-value { font-size: 19px !important; margin-top: 3px; }
+  .stat-meta { font-size: 10.4px; line-height: 1.3; }
+  .stat-icon { width: 32px; height: 32px; border-radius: 9px; }
+  .stat-icon svg { width: 16px; height: 16px; }
+
+  /* Kartu desa di HP model list-tile bersih */
+  .village-folder-grid { grid-template-columns: 1fr; gap: 9px; }
+  .village-folder-card { padding: 12px 13px; gap: 9px; border-top-width: 1px; border-left: 4px solid var(--vc, var(--navy-800)); }
+  .vf-stats { padding: 7px 6px; }
+  .vf-stats strong { font-size: 14px; }
+
+  /* Kalender 7 hari pas di layar HP tanpa melebar */
+  .calendar-grid { gap: 2px; }
+  .cal-head { font-size: 10px; padding: 5px 0; }
+  .cal-cell { min-height: 46px; padding: 3px; border-radius: 6px; }
+  .cal-day { font-size: 10.5px; }
+  .cal-event-dot { font-size: 9px; padding: 1.5px 3px; }
+
+  /* Bottom sheet modal rapi di HP */
+  .modal-root { padding: 0; align-items: flex-end; }
+  .modal-dialog { border-radius: 18px 18px 0 0; max-height: 90dvh; max-width: 100%; }
+  .modal-footer { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .modal-footer .btn { flex: 1 1 auto; }
+
+  .card { border-radius: 12px; }
+  .card-title { font-size: 14px; }
+  .card-subtitle { font-size: 11.4px; }
+  .auth-card-body { padding: 24px 20px 20px; }
+  .auth-logo { width: 68px; height: 68px; }
+}
 @media (min-width: 1440px) {
   .page-content { padding: 28px 34px 40px; }
 }
