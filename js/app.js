@@ -148,22 +148,30 @@
       pw.type = pw.type === "password" ? "text" : "password";
     });
 
-    document.getElementById("login-form").addEventListener("submit", (e) => {
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = document.getElementById("login-error");
-      const id = document.getElementById("login-identifier").value;
+      const submitBtn = e.target.querySelector("button[type='submit']");
+      const id = document.getElementById("login-identifier").value.trim();
       const pw = document.getElementById("login-pass").value;
-      const res = S.authenticate(id, pw);
+      errBox.classList.add("hidden");
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Memverifikasi..."; }
+
+      const res = await global.PPDICloud.loginWithPassword(id, pw);
       if (!res.ok) {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Masuk"; }
         errBox.textContent = res.message;
         errBox.classList.remove("hidden");
         return;
       }
-      errBox.classList.add("hidden");
+
+      if (submitBtn) submitBtn.textContent = "Memuat data organisasi...";
+      S.setSessionUser(res.user);
+      await global.PPDICloud.pullAll(S, { force: true });
       currentPage = "dashboard";
       renderShell();
       if (res.user.mustChangePassword) {
-        setTimeout(() => openOwnProfileModal(true), 220);
+        setTimeout(() => openOwnProfileModal(true), 240);
       }
     });
 
@@ -173,9 +181,11 @@
     applyThemeUI();
   }
 
-  function logout() {
+  async function logout() {
+    if (global.PPDICloud) await global.PPDICloud.signOut();
     S.logout();
-    document.getElementById("user-dropdown").classList.add("hidden");
+    const dd = document.getElementById("user-dropdown");
+    if (dd) dd.classList.add("hidden");
     renderLogin();
   }
 
@@ -331,7 +341,7 @@
       </div>
       <div class="notif-list">
         ${list.map((n) => {
-          const unread = !(n.readBy || []).includes(u.id);
+          const unread = !S.isNotifRead(n.id);
           return `<div class="notif-item ${unread ? "unread" : ""}" onclick="PPDIApp.openNotif('${n.link}')">
             <strong>${S.esc(n.title)}</strong>
             <p>${S.esc(n.message)}</p>
@@ -429,12 +439,13 @@
     });
   }
 
-  function saveOwnProfile() {
+  async function saveOwnProfile() {
     const form = document.getElementById("own-profile-form");
     if (!form.reportValidity()) return;
     const fd = new FormData(form);
     const err = document.getElementById("profile-err");
-    const res = S.updateOwnProfile({
+    err.classList.add("hidden");
+    const res = await global.PPDICloud.updateSelf({
       name: fd.get("name"),
       email: fd.get("email"),
       phone: fd.get("phone"),
@@ -446,8 +457,11 @@
       err.classList.remove("hidden");
       return;
     }
+    S.setSessionUser(res.user);
+    const sess = global.PPDICloud.getSession();
+    if (sess) { sess.user = res.user; localStorage.setItem("ppdi_supabase_session_v1", JSON.stringify(sess)); }
     UI.closeModal();
-    UI.toast("Profil berhasil diperbarui.", "success");
+    UI.toast("Profil & kata sandi berhasil disimpan di server cloud.", "success");
     document.getElementById("user-avatar").textContent = S.initials(res.user.name);
     document.getElementById("user-name").textContent = res.user.name;
     rerender();
@@ -726,8 +740,33 @@
 
     window.addEventListener("hashchange", handleIncomingDeepLink);
 
-    if (S.getCurrentUser()) renderShell();
-    else renderLogin();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && global.PPDICloud && global.PPDICloud.getSession()) {
+        global.PPDICloud.pullAll(S).then((r) => {
+          if (r && r.authFailed) { S.logout(); renderLogin(); }
+          else if (r && r.ok && !r.skipped && document.getElementById("modal-root").classList.contains("hidden")) rerender();
+        });
+      }
+    });
+
+    const cloudSess = global.PPDICloud && global.PPDICloud.getSession ? global.PPDICloud.getSession() : null;
+    if (cloudSess && cloudSess.user) {
+      S.setSessionUser(cloudSess.user, true);
+      renderShell();
+      global.PPDICloud.pullAll(S, { force: true }).then((r) => {
+        if (r && r.authFailed) {
+          S.logout();
+          renderLogin();
+          UI.toast("Sesi berakhir. Silakan masuk kembali.", "warn");
+        } else if (r && r.ok) {
+          document.getElementById("user-avatar").textContent = S.initials(r.user.name);
+          document.getElementById("user-name").textContent = r.user.name;
+          rerender();
+        }
+      });
+    } else {
+      renderLogin();
+    }
 
     handleIncomingDeepLink();
   }

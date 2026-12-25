@@ -409,29 +409,31 @@
             const sess = global.PPDICloud ? global.PPDICloud.getSession() : null;
             return `
               <div class="callout ${cfg.url ? "success" : "gold"} mb-16" style="font-size:12.5px">
-                <strong>Status Supabase Cloud:</strong> ${cfg.url ? `Terpasang ke <span class="mono">${S.esc(cfg.url)}</span>${sess && sess.user ? ` • Login cloud: <strong>${S.esc(sess.user.email || "")}</strong>` : " • Belum login akun cloud."}` : "Belum terhubung. Aplikasi berjalan dalam mode lokal per perangkat."}
+                <strong>Status Server Cloud:</strong> ${cfg.url ? `Terhubung otomatis ke Supabase (<span class="mono">${S.esc(cfg.url)}</span>)${sess && sess.user ? ` • Aktif sebagai: <strong>${S.esc(sess.user.name)} (${S.esc(S.ROLE_LABELS[sess.user.role] || sess.user.role)})</strong>` : " • Belum login."}` : "Belum terhubung."}
               </div>
-              <form id="cloud-cfg-form" class="form-grid mb-16">
-                <div class="form-group span-2">
-                  <label class="form-label">Supabase Project URL</label>
-                  <input name="url" type="url" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.url || "")}" placeholder="https://xxxxxxxx.supabase.co" />
-                </div>
-                <div class="form-group span-2">
-                  <label class="form-label">Publishable / Anon Public Key (JANGAN service_role)</label>
-                  <input name="anonKey" type="text" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.anonKey || "")}" placeholder="eyJhbGciOi..." />
-                  <span class="form-help">Jalankan <code>database/supabase_setup.sql</code> di SQL Editor Supabase terlebih dahulu.</span>
-                </div>
-                ${isAdmin ? `<div class="form-group span-2">
-                  <div class="flex gap-8 flex-wrap">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.saveCloudConfig()">Simpan &amp; Uji Koneksi</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.openCloudLogin()">Login Supabase</button>
-                    ${sess ? `<button type="button" class="btn btn-gold-outline btn-sm" onclick="PPDIPages.syncPushMembers()">Kirim Anggota ke Cloud</button>
-                    <button type="button" class="btn btn-gold-outline btn-sm" onclick="PPDIPages.syncPullMembers()">Tarik Anggota dari Cloud</button>
-                    <button type="button" class="btn btn-ghost btn-sm text-danger" onclick="PPDIPages.cloudLogout()">Putuskan Sesi Cloud</button>` : ""}
+              <div class="flex gap-8 flex-wrap mb-16">
+                <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.syncPullMembers()">Tarik Data Terbaru dari Cloud</button>
+                <button type="button" class="btn btn-gold-outline btn-sm" onclick="PPDIPages.syncPushMembers()">Kirim Data Anggota Lokal ke Cloud</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.testCloudNow()">Uji Koneksi Server</button>
+              </div>
+              <div id="cloud-status-box" class="mb-16"></div>
+              <details style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--navy-50)">
+                <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--navy-900)">Pengaturan Server Kustom (Lanjutan)</summary>
+                <form id="cloud-cfg-form" class="form-grid mt-12">
+                  <div class="form-group span-2">
+                    <label class="form-label">Supabase Project URL</label>
+                    <input name="url" type="url" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.url || "")}" placeholder="https://xxxxxxxx.supabase.co" />
                   </div>
-                </div>` : ""}
-              </form>
-              <div id="cloud-status-box"></div>`;
+                  <div class="form-group span-2">
+                    <label class="form-label">Publishable Key (JANGAN service_role / sb_secret)</label>
+                    <input name="anonKey" type="text" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.anonKey || "")}" placeholder="sb_publishable_..." />
+                    <span class="form-help">Kosongkan untuk kembali ke server default PPDI PK Kecamatan Cihaurbeuti.</span>
+                  </div>
+                  ${isAdmin ? `<div class="form-group span-2">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.saveCloudConfig()">Simpan &amp; Uji Koneksi</button>
+                  </div>` : ""}
+                </form>
+              </details>`;
           })() : settingsTab === "akun" ? `
             <div class="flex flex-wrap justify-between items-center gap-12 mb-12">
               <div>
@@ -440,8 +442,8 @@
               </div>
               ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.openAccountForm()">+ Buat Akun Baru</button>` : ""}
             </div>
-            <div class="callout gold mb-12" style="font-size:12px">
-              <strong>Catatan sinkronisasi lintas HP:</strong> Pada versi hosting statis GitHub Pages, akun yang dibuat tersimpan di browser perangkat ini (gunakan <strong>Backup &amp; Privasi</strong> untuk memindahkan data). Agar Ketua &amp; Anggota dapat langsung login dari HP masing-masing secara real-time, hubungkan ke database cloud (mis. Supabase Free).
+            <div class="callout success mb-12" style="font-size:12px">
+              <strong>Sinkronisasi Cloud Aktif:</strong> Semua akun yang dibuat di sini langsung tersimpan di server <strong>Supabase</strong>. Ketua, pengurus, dan anggota dapat langsung masuk dari HP, tablet, atau laptop masing-masing menggunakan username dan kata sandi awal.
             </div>
             <div class="table-wrap">
               <table class="data-table">
@@ -801,12 +803,14 @@
     });
   }
 
-  function saveAccount() {
+  async function saveAccount() {
     const form = document.getElementById("acc-form");
     if (!form.reportValidity()) return;
     const fd = new FormData(form);
     const pw = fd.get("password");
-    const res = S.createAccount({
+    const err = document.getElementById("acc-err");
+    err.classList.add("hidden");
+    const res = await global.PPDICloud.createProfile({
       role: fd.get("role"),
       name: fd.get("name"),
       phone: fd.get("phone"),
@@ -816,15 +820,16 @@
       memberId: fd.get("memberId") || null,
       password: pw
     });
-    const err = document.getElementById("acc-err");
     if (!res.ok) { err.textContent = res.message; err.classList.remove("hidden"); return; }
     const u = res.user;
+    S.getState().users.push(u);
+    S.saveLocalOnly();
     const msg = `Akun PPDI PK Kecamatan Cihaurbeuti\nLink: ${S.getAppBaseUrl()}\nPeran: ${S.ROLE_LABELS[u.role]}\nUsername: ${u.username}\nKata Sandi Awal: ${pw}\n(Segera ganti kata sandi Anda setelah masuk melalui menu Profil & Sandi.)`;
     UI.openModal({
-      title: "Akun Berhasil Dibuat",
+      title: "Akun Berhasil Dibuat di Cloud",
       size: "sm",
       body: `
-        <p class="mt-0" style="font-size:13px">Kirimkan informasi login berikut kepada <strong>${S.esc(u.name)}</strong>:</p>
+        <p class="mt-0" style="font-size:13px">Akun <strong>${S.esc(u.name)}</strong> sudah aktif di server cloud. Kirimkan info login ini untuk masuk dari HP/laptop mana pun:</p>
         <pre class="mono" style="background:var(--navy-50);padding:12px;border-radius:9px;border:1px solid var(--border);font-size:12px;white-space:pre-wrap;margin:0">${S.esc(msg)}</pre>`,
       footer: `
         <button class="btn btn-gold" onclick="PPDIStore.copyText(this.dataset.msg,'Info login disalin!')" data-msg="${S.esc(msg)}">Salin Info Login</button>
@@ -832,70 +837,61 @@
     });
   }
 
-  function promptResetPassword(userId) {
+  async function promptResetPassword(userId) {
     const u = S.userById(userId);
     if (!u) return;
     const newPw = prompt(`Masukkan kata sandi baru untuk ${u.name} (min. 6 karakter):`);
     if (newPw === null) return;
-    const res = S.resetAccountPassword(userId, newPw);
+    const res = await global.PPDICloud.resetPassword(userId, newPw);
     if (!res.ok) return UI.toast(res.message, "error");
-    UI.toast(`Kata sandi ${u.name} berhasil direset.`, "success");
+    UI.toast(`Kata sandi ${u.name} berhasil direset di server cloud.`, "success");
     PPDIApp.rerender();
   }
 
-  function toggleAccount(userId) {
-    const res = S.toggleAccountActive(userId);
+  async function toggleAccount(userId) {
+    const res = await global.PPDICloud.toggleActive(userId);
     if (!res.ok) return UI.toast(res.message, "error");
+    const u = S.userById(userId);
+    if (u) u.active = res.active;
+    S.saveLocalOnly();
     UI.toast(res.active ? "Akun diaktifkan." : "Akun dinonaktifkan.", "info");
     PPDIApp.rerender();
   }
 
-  function removeAccount(userId) {
+  async function removeAccount(userId) {
     const u = S.userById(userId);
     if (!u) return;
-    if (!confirm(`Hapus akun ${u.name} (${S.ROLE_LABELS[u.role]})?`)) return;
-    const res = S.deleteAccount(userId);
+    if (!confirm(`Hapus akun ${u.name} (${S.ROLE_LABELS[u.role]}) secara permanen?`)) return;
+    const res = await global.PPDICloud.deleteProfile(userId);
     if (!res.ok) return UI.toast(res.message, "error");
-    UI.toast("Akun berhasil dihapus.", "info");
+    S.getState().users = S.getState().users.filter((x) => x.id !== userId);
+    S.saveLocalOnly();
+    UI.toast("Akun berhasil dihapus dari server cloud.", "info");
     PPDIApp.rerender();
+  }
+
+  async function testCloudNow() {
+    const box = document.getElementById("cloud-status-box");
+    if (box) box.innerHTML = `<div class="callout">Menguji koneksi ke server Supabase...</div>`;
+    const t = await global.PPDICloud.testConnection();
+    if (box) box.innerHTML = `<div class="callout ${t.ok ? "success" : "danger"}">${S.esc(t.message)}</div>`;
+    UI.toast(t.message, t.ok ? "success" : "error");
   }
 
   async function saveCloudConfig() {
     const form = document.getElementById("cloud-cfg-form");
     const fd = new FormData(form);
     const res = global.PPDICloud.saveConfig(fd.get("url"), fd.get("anonKey"));
-    const box = document.getElementById("cloud-status-box");
     if (!res.ok) { UI.toast(res.message, "error"); return; }
-    if (!res.connected) { UI.toast("Konfigurasi Supabase dibersihkan.", "info"); PPDIApp.rerender(); return; }
-    box.innerHTML = `<div class="callout">Menguji koneksi ke Supabase...</div>`;
-    const t = await global.PPDICloud.testConnection();
-    box.innerHTML = `<div class="callout ${t.ok ? "success" : "danger"}">${S.esc(t.message)}</div>`;
-    UI.toast(t.message, t.ok ? "success" : "error");
+    await testCloudNow();
+    if (res.usingDefault) UI.toast("Kembali ke konfigurasi server default PPDI.", "info");
   }
 
-  function openCloudLogin() {
-    if (!global.PPDICloud.isConfigured()) return UI.toast("Simpan URL dan Anon Key Supabase terlebih dahulu.", "warn");
-    UI.openModal({
-      title: "Login Akun Cloud Supabase",
-      size: "sm",
-      body: `<form id="cloud-login-form">
-        <div class="form-group mb-12"><label class="form-label">Email Supabase</label><input name="email" type="email" class="form-control" required /></div>
-        <div class="form-group"><label class="form-label">Kata Sandi Supabase</label><input name="password" type="password" class="form-control" required /></div>
-      </form>`,
-      footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button class="btn btn-primary" onclick="PPDIPages.doCloudLogin()">Masuk Cloud</button>`
-    });
+  async function openCloudLogin() {
+    UI.toast("Login cloud otomatis terhubung saat Anda masuk ke aplikasi.", "info");
   }
 
-  async function doCloudLogin() {
-    const form = document.getElementById("cloud-login-form");
-    if (!form.reportValidity()) return;
-    const fd = new FormData(form);
-    const res = await global.PPDICloud.signIn(fd.get("email"), fd.get("password"));
-    if (!res.ok) return UI.toast(res.message, "error");
-    UI.closeModal();
-    UI.toast("Berhasil masuk ke Supabase Cloud!", "success");
-    PPDIApp.rerender();
-  }
+  async function doCloudLogin() {}
 
   async function syncPushMembers() {
     const res = await global.PPDICloud.pushLocalMembers(S);
@@ -909,9 +905,7 @@
   }
 
   async function cloudLogout() {
-    await global.PPDICloud.signOut();
-    UI.toast("Sesi Supabase Cloud diputuskan.", "info");
-    PPDIApp.rerender();
+    await PPDIApp.logout();
   }
 
   function confirmReset() {
@@ -963,7 +957,7 @@
     renderLaporan, exportVillageRecapCSV,
     renderPengaturan, setSettingsTab, toggleSetting, saveOrgProfile, downloadBackup, restoreBackup, confirmReset,
     openAccountForm, saveAccount, promptResetPassword, toggleAccount, removeAccount,
-    saveCloudConfig, openCloudLogin, doCloudLogin, syncPushMembers, syncPullMembers, cloudLogout,
+    saveCloudConfig, testCloudNow, openCloudLogin, doCloudLogin, syncPushMembers, syncPullMembers, cloudLogout,
     openAnnouncementForm, saveAnnouncement
   });
 })(window);

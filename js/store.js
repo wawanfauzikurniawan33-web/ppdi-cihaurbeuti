@@ -194,7 +194,7 @@
     return seed;
   }
 
-  function saveState() {
+  function saveLocalOnly() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
@@ -202,11 +202,38 @@
     }
   }
 
+  function saveState() {
+    saveLocalOnly();
+    if (global.PPDICloud && global.PPDICloud.scheduleSync) {
+      global.PPDICloud.scheduleSync(global.PPDIStore);
+    }
+  }
+
   function getState() { return state; }
 
+  function setSessionUser(user, skipSave) {
+    if (!user || !user.id) {
+      currentUserId = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    currentUserId = user.id;
+    localStorage.setItem(SESSION_KEY, user.id);
+    const idx = state.users.findIndex((x) => x.id === user.id);
+    if (idx >= 0) state.users[idx] = Object.assign({}, state.users[idx], user);
+    else state.users.push(user);
+    if (!skipSave) saveLocalOnly();
+  }
+
   function getCurrentUser() {
-    if (!currentUserId) return null;
-    return state.users.find((u) => u.id === currentUserId) || null;
+    if (currentUserId) {
+      const found = state.users.find((u) => u.id === currentUserId);
+      if (found) return found;
+    }
+    const cloudSess = global.PPDICloud && global.PPDICloud.getSession ? global.PPDICloud.getSession() : null;
+    if (cloudSess && cloudSess.user) return cloudSess.user;
+    return null;
   }
 
   function authenticate(identifier, password) {
@@ -340,12 +367,13 @@
   }
 
   function logout() {
-    const u = getCurrentUser();
-    if (u) logAudit("LOGOUT", "auth", `Keluar dari sesi ${u.name}.`);
     currentUserId = null;
     sessionStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(SESSION_KEY);
-    saveState();
+    // Kosongkan cache data sensitif saat keluar agar aman di perangkat bersama (UU PDP)
+    const fresh = global.PPDISeed.buildSeed();
+    state = fresh;
+    saveLocalOnly();
   }
 
   function can(module, action) {
@@ -403,26 +431,38 @@
     if (state.notifications.length > 80) state.notifications.length = 80;
   }
 
+  function getReadNotifSet(uidStr) {
+    if (!uidStr) return new Set();
+    try { return new Set(JSON.parse(localStorage.getItem("ppdi_notif_read_" + uidStr) || "[]")); }
+    catch (e) { return new Set(); }
+  }
+
+  function isNotifRead(notifId) {
+    const u = getCurrentUser();
+    if (!u) return true;
+    return getReadNotifSet(u.id).has(notifId);
+  }
+
   function getMyNotifications() {
     const u = getCurrentUser();
     if (!u) return [];
-    return state.notifications.filter((n) => n.roles.includes("all") || n.roles.includes(u.role));
+    return state.notifications.filter((n) => Array.isArray(n.roles) && (n.roles.includes("all") || n.roles.includes(u.role)));
   }
 
   function getUnreadCount() {
     const u = getCurrentUser();
     if (!u) return 0;
-    return getMyNotifications().filter((n) => !(n.readBy || []).includes(u.id)).length;
+    const readSet = getReadNotifSet(u.id);
+    return getMyNotifications().filter((n) => !readSet.has(n.id)).length;
   }
 
   function markAllNotifsRead() {
     const u = getCurrentUser();
     if (!u) return;
-    getMyNotifications().forEach((n) => {
-      n.readBy = n.readBy || [];
-      if (!n.readBy.includes(u.id)) n.readBy.push(u.id);
-    });
-    saveState();
+    const readSet = getReadNotifSet(u.id);
+    getMyNotifications().forEach((n) => readSet.add(n.id));
+    try { localStorage.setItem("ppdi_notif_read_" + u.id, JSON.stringify(Array.from(readSet).slice(-120))); }
+    catch (e) { /* abaikan */ }
   }
 
   function uid(prefix) { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`; }
@@ -815,11 +855,11 @@
 
   global.PPDIStore = {
     ROLE_LABELS, PERMISSIONS, icon,
-    getState, saveState, getCurrentUser, authenticate, loginByUserId, logout,
+    getState, saveState, saveLocalOnly, setSessionUser, getCurrentUser, authenticate, loginByUserId, logout,
     createAccount, updateOwnProfile, resetAccountPassword, toggleAccountActive, deleteAccount, hashPassword,
     can, getVisibleMembers, getVisibleComplaints,
     villageName, memberById, userById,
-    logAudit, pushNotification, getMyNotifications, getUnreadCount, markAllNotifsRead,
+    logAudit, pushNotification, getMyNotifications, getUnreadCount, markAllNotifsRead, isNotifRead,
     uid, generateMemberNumber, generateQrToken, generateLetterNumber, generateTicketNumber, generateTxCode,
     esc, formatRupiah, formatDate, formatDateTime, maskNik, initials, statusBadge,
     calculateAge, calculateTenure, calculateRetirement60,
