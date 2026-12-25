@@ -523,7 +523,7 @@ a:hover { text-decoration: underline; }
   justify-content: space-between;
   gap: 16px;
 }
-.topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar-left { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 150px; }
 .topbar-heading { min-width: 0; }
 .icon-btn.menu-toggle { display: none; }
 .page-title {
@@ -545,7 +545,7 @@ a:hover { text-decoration: underline; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.topbar-right { display: flex; align-items: center; gap: 9px; }
+.topbar-right { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
 .date-pill {
   font-size: 11.5px;
   font-weight: 600;
@@ -557,7 +557,7 @@ a:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 
-.search-wrap { position: relative; display: flex; align-items: center; width: 250px; }
+.search-wrap { position: relative; display: flex; align-items: center; width: 210px; }
 .search-wrap svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
 .search-wrap input {
   width: 100%;
@@ -1674,8 +1674,12 @@ html[data-theme="dark"] .letter-sheet { background: #FFFFFF; color: #111827; }
 html[data-theme="dark"] .letter-sheet .kop-l1,
 html[data-theme="dark"] .letter-sheet .kop-l2 { color: #071636; }
 
-@media (max-width: 1380px) {
+@media (max-width: 1400px) {
   .hide-xl { display: none !important; }
+  .date-pill { display: none !important; }
+  .topbar { padding: 0 18px; gap: 10px; }
+  .search-wrap { width: 175px; }
+  .user-chip-name { max-width: 115px; }
 }
 
 @media print {
@@ -1847,7 +1851,8 @@ body { overflow-x: clip; -webkit-tap-highlight-color: transparent; }
 .nav-item.mobile-only-nav, .nav-section-label.mobile-only-nav { display: none; }
 
 /* ---- LAYAR LOGIN RESMI & TENANG (ALA APLIKASI ORGANISASI / PEMERINTAHAN) ---- */
-.login-screen { display: block !important; min-height: 100vh; min-height: 100dvh; background: var(--bg); }
+.login-screen { display: block; min-height: 100vh; min-height: 100dvh; background: var(--bg); }
+.login-screen.hidden { display: none !important; }
 .auth-page {
   min-height: 100vh;
   min-height: 100dvh;
