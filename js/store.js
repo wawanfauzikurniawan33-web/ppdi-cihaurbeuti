@@ -784,6 +784,28 @@
   }
 
   // KTA Digital QR — Barcode/QR mengarah langsung ke URL aplikasi (#kta=...&t=...)
+  function getChairpersonName() {
+    const manual = ((state.organization && state.organization.chairperson) || "").trim();
+    if (manual) return manual;
+    const bm = (state.boardMembers || []).find((b) =>
+      b.level === "kecamatan" && b.status === "aktif" &&
+      /ketua/i.test(b.position || "") && !/wakil/i.test(b.position || "")
+    );
+    const m = bm ? memberById(bm.memberId) : null;
+    return m ? m.fullName : "";
+  }
+
+  function getSecretaryName() {
+    const manual = ((state.organization && state.organization.secretary) || "").trim();
+    if (manual) return manual;
+    const bm = (state.boardMembers || []).find((b) =>
+      b.level === "kecamatan" && b.status === "aktif" &&
+      /sekretaris/i.test(b.position || "") && !/wakil/i.test(b.position || "")
+    );
+    const m = bm ? memberById(bm.memberId) : null;
+    return m ? m.fullName : "";
+  }
+
   function renderKTACardPair(member) {
     const vName = villageName(member.villageId);
     const ktaUrl = buildKtaUrl(member);
@@ -846,7 +868,7 @@
           </div>
           <div style="text-align:right">
             <div style="font-size:8.5px;color:#64748B">Ketua PK</div>
-            <strong style="border-bottom:1px solid #071636">${esc(org.chairperson || "........................")}</strong>
+            <strong style="border-bottom:1px solid #071636">${esc(getChairpersonName() || "........................")}</strong>
           </div>
         </div>
       </div>
@@ -865,7 +887,7 @@
     calculateAge, calculateTenure, calculateRetirement60,
     getAppBaseUrl, isLocalAppUrl, buildKtaUrl, buildEventCheckinUrl, copyText,
     getFinanceSummary, exportCSV, resetDemoData, replaceState, resizeImageToDataUrl,
-    renderKTACardPair
+    getChairpersonName, getSecretaryName, renderKTACardPair
   };
   global.PPDIUI = { toast, openModal, closeModal, printHtml };
 })(window);

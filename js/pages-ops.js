@@ -109,8 +109,8 @@
       </div>
       <div style="font-size:13.5px;line-height:1.75;white-space:pre-line;text-align:justify">${S.esc(l.body || l.summary)}</div>
       <div style="display:flex;justify-content:space-between;margin-top:42px;font-size:13px;text-align:center">
-        <div>Mengetahui,<br/>Ketua PPDI PK<br/><br/><br/><strong style="border-bottom:1px solid #111">${S.esc(org.chairperson || "........................")}</strong></div>
-        <div>Sekretaris,<br/><br/><br/><br/><strong style="border-bottom:1px solid #111">${S.esc(org.secretary || "........................")}</strong></div>
+        <div>Mengetahui,<br/>Ketua PPDI PK<br/><br/><br/><strong style="border-bottom:1px solid #111">${S.esc(S.getChairpersonName() || "........................")}</strong></div>
+        <div>Sekretaris,<br/><br/><br/><br/><strong style="border-bottom:1px solid #111">${S.esc(S.getSecretaryName() || "........................")}</strong></div>
       </div>
     </div>`;
   }

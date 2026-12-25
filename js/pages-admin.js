@@ -220,7 +220,7 @@
           </tr>`).join("")}
         </tbody>
       </table>
-      <div style="margin-top:28px;font-size:12px;text-align:right">Cihaurbeuti, ${S.formatDate(new Date().toISOString())}<br/>Mengetahui Ketua PK: <strong>${S.esc(org.chairperson || "........................")}</strong></div>
+      <div style="margin-top:28px;font-size:12px;text-align:right">Cihaurbeuti, ${S.formatDate(new Date().toISOString())}<br/>Mengetahui Ketua PK: <strong>${S.esc(S.getChairpersonName() || "........................")}</strong></div>
     </div>`);
   }
 
