@@ -400,11 +400,39 @@
         </div>
         <div class="card-body">
           <div class="tabs">
-            ${[["profil","Profil Organisasi"],["akun","Akun Pengguna"],["tampilan","Tampilan & Mata"],["regulasi","Regulasi"],["desa","11 Desa"],["rbac","Hak Akses"],["audit","Audit Log"],["privasi","Backup & Privasi"]].map(([k, lbl]) => `
+            ${[["profil","Profil Organisasi"],["akun","Akun Pengguna"],["cloud","Sinkronisasi Cloud"],["tampilan","Tampilan & Mata"],["regulasi","Regulasi"],["desa","11 Desa"],["rbac","Hak Akses"],["audit","Audit Log"],["privasi","Backup & Privasi"]].map(([k, lbl]) => `
               <button class="tab-btn ${settingsTab === k ? "active" : ""}" onclick="PPDIPages.setSettingsTab('${k}')">${lbl}</button>`).join("")}
           </div>
 
-          ${settingsTab === "akun" ? `
+          ${settingsTab === "cloud" ? (() => {
+            const cfg = global.PPDICloud ? global.PPDICloud.getConfig() : { url: "", anonKey: "" };
+            const sess = global.PPDICloud ? global.PPDICloud.getSession() : null;
+            return `
+              <div class="callout ${cfg.url ? "success" : "gold"} mb-16" style="font-size:12.5px">
+                <strong>Status Supabase Cloud:</strong> ${cfg.url ? `Terpasang ke <span class="mono">${S.esc(cfg.url)}</span>${sess && sess.user ? ` • Login cloud: <strong>${S.esc(sess.user.email || "")}</strong>` : " • Belum login akun cloud."}` : "Belum terhubung. Aplikasi berjalan dalam mode lokal per perangkat."}
+              </div>
+              <form id="cloud-cfg-form" class="form-grid mb-16">
+                <div class="form-group span-2">
+                  <label class="form-label">Supabase Project URL</label>
+                  <input name="url" type="url" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.url || "")}" placeholder="https://xxxxxxxx.supabase.co" />
+                </div>
+                <div class="form-group span-2">
+                  <label class="form-label">Publishable / Anon Public Key (JANGAN service_role)</label>
+                  <input name="anonKey" type="text" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.anonKey || "")}" placeholder="eyJhbGciOi..." />
+                  <span class="form-help">Jalankan <code>database/supabase_setup.sql</code> di SQL Editor Supabase terlebih dahulu.</span>
+                </div>
+                ${isAdmin ? `<div class="form-group span-2">
+                  <div class="flex gap-8 flex-wrap">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.saveCloudConfig()">Simpan &amp; Uji Koneksi</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.openCloudLogin()">Login Supabase</button>
+                    ${sess ? `<button type="button" class="btn btn-gold-outline btn-sm" onclick="PPDIPages.syncPushMembers()">Kirim Anggota ke Cloud</button>
+                    <button type="button" class="btn btn-gold-outline btn-sm" onclick="PPDIPages.syncPullMembers()">Tarik Anggota dari Cloud</button>
+                    <button type="button" class="btn btn-ghost btn-sm text-danger" onclick="PPDIPages.cloudLogout()">Putuskan Sesi Cloud</button>` : ""}
+                  </div>
+                </div>` : ""}
+              </form>
+              <div id="cloud-status-box"></div>`;
+          })() : settingsTab === "akun" ? `
             <div class="flex flex-wrap justify-between items-center gap-12 mb-12">
               <div>
                 <h4 class="mt-0 mb-0" style="color:var(--navy-900)">Kelola Akun Pengguna (${st.users.length})</h4>
@@ -831,6 +859,60 @@
     PPDIApp.rerender();
   }
 
+  async function saveCloudConfig() {
+    const form = document.getElementById("cloud-cfg-form");
+    const fd = new FormData(form);
+    const res = global.PPDICloud.saveConfig(fd.get("url"), fd.get("anonKey"));
+    const box = document.getElementById("cloud-status-box");
+    if (!res.ok) { UI.toast(res.message, "error"); return; }
+    if (!res.connected) { UI.toast("Konfigurasi Supabase dibersihkan.", "info"); PPDIApp.rerender(); return; }
+    box.innerHTML = `<div class="callout">Menguji koneksi ke Supabase...</div>`;
+    const t = await global.PPDICloud.testConnection();
+    box.innerHTML = `<div class="callout ${t.ok ? "success" : "danger"}">${S.esc(t.message)}</div>`;
+    UI.toast(t.message, t.ok ? "success" : "error");
+  }
+
+  function openCloudLogin() {
+    if (!global.PPDICloud.isConfigured()) return UI.toast("Simpan URL dan Anon Key Supabase terlebih dahulu.", "warn");
+    UI.openModal({
+      title: "Login Akun Cloud Supabase",
+      size: "sm",
+      body: `<form id="cloud-login-form">
+        <div class="form-group mb-12"><label class="form-label">Email Supabase</label><input name="email" type="email" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Kata Sandi Supabase</label><input name="password" type="password" class="form-control" required /></div>
+      </form>`,
+      footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button class="btn btn-primary" onclick="PPDIPages.doCloudLogin()">Masuk Cloud</button>`
+    });
+  }
+
+  async function doCloudLogin() {
+    const form = document.getElementById("cloud-login-form");
+    if (!form.reportValidity()) return;
+    const fd = new FormData(form);
+    const res = await global.PPDICloud.signIn(fd.get("email"), fd.get("password"));
+    if (!res.ok) return UI.toast(res.message, "error");
+    UI.closeModal();
+    UI.toast("Berhasil masuk ke Supabase Cloud!", "success");
+    PPDIApp.rerender();
+  }
+
+  async function syncPushMembers() {
+    const res = await global.PPDICloud.pushLocalMembers(S);
+    UI.toast(res.message, res.ok ? "success" : "error");
+  }
+
+  async function syncPullMembers() {
+    const res = await global.PPDICloud.pullMembersToLocal(S);
+    UI.toast(res.message, res.ok ? "success" : "error");
+    if (res.ok) PPDIApp.rerender();
+  }
+
+  async function cloudLogout() {
+    await global.PPDICloud.signOut();
+    UI.toast("Sesi Supabase Cloud diputuskan.", "info");
+    PPDIApp.rerender();
+  }
+
   function confirmReset() {
     if (!confirm("Hapus dan kosongkan seluruh data menjadi 0 (siap pakai dari awal)?")) return;
     S.resetDemoData();
@@ -880,6 +962,7 @@
     renderLaporan, exportVillageRecapCSV,
     renderPengaturan, setSettingsTab, toggleSetting, saveOrgProfile, downloadBackup, restoreBackup, confirmReset,
     openAccountForm, saveAccount, promptResetPassword, toggleAccount, removeAccount,
+    saveCloudConfig, openCloudLogin, doCloudLogin, syncPushMembers, syncPullMembers, cloudLogout,
     openAnnouncementForm, saveAnnouncement
   });
 })(window);

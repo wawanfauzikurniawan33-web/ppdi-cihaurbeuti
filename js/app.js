@@ -520,6 +520,36 @@
             ${ret ? `<div class="mt-8 text-center">${ret.badgeHtml}</div>` : ""}`,
           footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Tutup</button>`
         });
+      } else if (global.PPDICloud && global.PPDICloud.isConfigured()) {
+        UI.openModal({
+          title: "Verifikasi KTA Digital PPDI",
+          size: "sm",
+          body: `<div class="callout">Memeriksa keaslian KTA di server PPDI...</div>`,
+          footer: `<button class="btn btn-primary btn-block" onclick="PPDIUI.closeModal()">Tutup</button>`
+        });
+        global.PPDICloud.verifyKtaPublic(ktaNum, ktaTok).then((res) => {
+          if (res && res.found) {
+            const age = S.calculateAge(res.birthDate);
+            const ret = S.calculateRetirement60(res.birthDate);
+            document.getElementById("modal-body").innerHTML = `
+              <div class="text-center mb-12">
+                <img src="assets/logo-ppdi.png" alt="Logo PPDI" width="56" height="56" style="object-fit:contain" />
+                <div class="mt-8"><span class="badge badge-success">✓ KTA ASLI &amp; ANGGOTA AKTIF</span></div>
+              </div>
+              <div style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px">
+                <div class="fw-700" style="font-size:15px;color:var(--navy-900)">${S.esc(res.fullName)}</div>
+                <div class="mono" style="font-size:11.5px;color:var(--gold-700);font-weight:700">${S.esc(res.memberNumber)}</div>
+                <div class="text-muted" style="font-size:12px">${S.esc(res.position)} • Desa ${S.esc(res.villageName)}</div>
+              </div>
+              <div class="grid-2" style="gap:8px;font-size:12.5px">
+                <div style="background:var(--navy-50);padding:9px;border-radius:9px"><span class="text-muted" style="font-size:11px;display:block">Umur Saat Ini</span><strong>${age ? S.esc(age.label) : "—"}</strong></div>
+                <div style="background:var(--navy-50);padding:9px;border-radius:9px"><span class="text-muted" style="font-size:11px;display:block">Batas Usia 60 Thn</span><strong>${ret ? S.esc(ret.dateStr) : "—"}</strong></div>
+              </div>
+              ${ret ? `<div class="mt-8 text-center">${ret.badgeHtml}</div>` : ""}`;
+          } else {
+            document.getElementById("modal-body").innerHTML = `<div class="callout danger"><strong>KTA TIDAK DITEMUKAN</strong><br/>Kode QR (<span class="mono">${S.esc(ktaNum || ktaTok)}</span>) tidak terdaftar pada server PPDI.</div>`;
+          }
+        });
       } else {
         UI.openModal({
           title: "Verifikasi KTA Digital PPDI",
