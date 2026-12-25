@@ -615,7 +615,7 @@
         ${S.renderKTACardPair(m)}
         <div class="qr-link-box mt-16">
           <div class="mono" style="font-size:11.5px;word-break:break-all;flex:1">${S.esc(ktaUrl)}</div>
-          <button type="button" class="btn btn-outline btn-xs" onclick="PPDIStore.copyText('${S.esc(ktaUrl)}', 'Link QR KTA berhasil disalin!')">Salin Link</button>
+          <button type="button" class="btn btn-outline btn-xs" data-url="${S.esc(ktaUrl)}" onclick="PPDIStore.copyText(this.dataset.url, 'Link QR KTA berhasil disalin!')">Salin Link</button>
         </div>`,
       footer: `
         <button class="btn btn-outline" onclick="PPDIApp.openVerifyModal('${S.esc(m.memberNumber)}')">Uji Verifikasi QR</button>
@@ -869,12 +869,13 @@
     if (!m.qrToken) m.qrToken = S.generateQrToken();
     const ret = S.calculateRetirement60(m.birthDate);
     m.validUntil = ret ? ret.iso : "2029-12-31";
-    // Otomatis tambahkan tagihan iuran bulan berjalan
+    // Otomatis tambahkan tagihan iuran bulan berjalan bila nominal iuran sudah ditetapkan (> 0)
     const st = S.getState();
+    const duesNominal = Number(st.organization.duesAmount) || 0;
     const now = new Date();
     const duesId = `du-${m.id}-${now.getFullYear()}-${now.getMonth() + 1}`;
-    if (!st.dues.some((d) => d.id === duesId)) {
-      st.dues.push({ id: duesId, memberId: m.id, villageId: m.villageId, month: now.getMonth() + 1, year: now.getFullYear(), amount: st.organization.duesAmount || 25000, status: "belum", paidAt: null, paymentMethod: null });
+    if (duesNominal > 0 && !st.dues.some((d) => d.id === duesId)) {
+      st.dues.push({ id: duesId, memberId: m.id, villageId: m.villageId, month: now.getMonth() + 1, year: now.getFullYear(), amount: duesNominal, status: "belum", paidAt: null, paymentMethod: null });
     }
     S.logAudit("APPROVE_MEMBER", "members", `Mengaktifkan anggota ${m.fullName} & menerbitkan KTA ${m.memberNumber}.`);
     S.pushNotification(["all"], "Anggota Baru Aktif", `${m.fullName} (Desa ${S.villageName(m.villageId)}) resmi aktif — No. ${m.memberNumber}.`, "success", "anggota");
@@ -1036,7 +1037,7 @@
     const level = fd.get("level");
     const entry = {
       id: S.uid("b"),
-      periodId: st.settings.activePeriodId || "p1",
+      periodId: st.settings.activePeriodId || "",
       level,
       villageId: level === "desa" ? fd.get("villageId") : null,
       memberId: fd.get("memberId"),

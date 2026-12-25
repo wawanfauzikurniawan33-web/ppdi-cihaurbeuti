@@ -619,6 +619,7 @@
                   <h4 class="mt-0" style="color:var(--navy-900)">Backup, Restore & Pemulihan Data</h4>
                   <div class="flex flex-wrap gap-8">
                     <button class="btn btn-primary btn-sm" onclick="PPDIPages.downloadBackup()">Unduh Backup JSON</button>
+                    <button class="btn btn-outline btn-sm" onclick="PPDIApp.hardRefresh()">Segarkan Cache</button>
                     ${isAdmin ? `
                       <label class="btn btn-gold-outline btn-sm" style="cursor:pointer">
                         Restore JSON<input type="file" accept=".json" style="display:none" onchange="PPDIPages.restoreBackup(this)" />

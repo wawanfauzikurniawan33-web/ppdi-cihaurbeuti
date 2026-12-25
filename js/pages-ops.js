@@ -352,7 +352,7 @@
             <div style="width:170px;height:170px;margin:0 auto;background:#fff;padding:8px;border-radius:10px;border:2px solid var(--gold-500)">${qrSvg}</div>
             <div class="mono fw-700 mt-8" style="font-size:12px;color:var(--navy-900)">${S.esc(ev.qrToken)}</div>
             <p class="text-muted" style="font-size:11.2px;margin:4px 0 8px">Pindai QR untuk membuka halaman absensi di aplikasi</p>
-            <button type="button" class="btn btn-outline btn-xs" onclick="PPDIStore.copyText('${S.esc(absenUrl)}', 'Tautan absensi QR disalin!')">Salin Link Absensi</button>
+            <button type="button" class="btn btn-outline btn-xs" data-url="${S.esc(absenUrl)}" onclick="PPDIStore.copyText(this.dataset.url, 'Tautan absensi QR disalin!')">Salin Link Absensi</button>
           </div>
           <div>
             <h4 class="mt-0" style="color:var(--navy-900)">Check-in Kehadiran</h4>
