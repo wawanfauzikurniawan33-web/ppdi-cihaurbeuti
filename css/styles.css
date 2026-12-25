@@ -1906,7 +1906,7 @@ html[data-theme="dark"] .auth-page {
 }
 .auth-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -1921,7 +1921,7 @@ html[data-theme="dark"] .auth-page {
 .auth-card-body { padding: 28px 26px 24px; }
 .auth-brand { text-align: center; margin-bottom: 22px; }
 .auth-logo { width: 78px; height: 78px; object-fit: contain; display: block; margin: 0 auto 12px; }
-.auth-brand h1 { margin: 0; font-size: 19px; font-weight: 800; color: var(--navy-900); letter-spacing: -0.015em; line-height: 1.25; }
+.auth-brand h1 { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--navy-900); letter-spacing: 0.01em; line-height: 1.38; }
 .auth-brand p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); font-weight: 500; }
 .password-field { position: relative; display: flex; align-items: center; }
 .password-field .form-control { padding-right: 42px; }

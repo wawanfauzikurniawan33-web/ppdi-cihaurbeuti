@@ -98,7 +98,7 @@
           <div class="auth-card-body">
             <div class="auth-brand">
               <img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" class="auth-logo" />
-              <h1>${S.esc(org.name)}</h1>
+              <h1>PERSATUAN PERANGKAT DESA INDONESIA (PPDI)<br />PENGURUS KECAMATAN (PK) CIHAURBEUTI</h1>
               <p>${S.esc(org.regency)}, ${S.esc(org.province)}</p>
             </div>
 
