@@ -701,6 +701,14 @@
       workflowBtns.push(`<button class="btn btn-success btn-sm" onclick="PPDIPages.approveMemberPK('${m.id}')">Verifikasi & Aktifkan + Terbit KTA</button>`);
     }
     if (m.status === "active") workflowBtns.push(`<button class="btn btn-gold btn-sm" onclick="PPDIPages.showKTA('${m.id}')">Lihat KTA Digital QR</button>`);
+    if (S.can("pengaturan", "manage") && m.status === "active") {
+      const linkedAcc = S.getState().users.find((x) => x.memberId === m.id);
+      if (linkedAcc) {
+        workflowBtns.push(`<span class="badge badge-info mono" style="padding:7px 10px">Akun: @${S.esc(linkedAcc.username || "-")}</span>`);
+      } else {
+        workflowBtns.push(`<button class="btn btn-primary btn-sm" onclick="PPDIUI.closeModal(); setTimeout(()=>PPDIPages.openAccountForm('${m.id}'),40)">+ Buat Akun Login</button>`);
+      }
+    }
     if (S.can("anggota", "delete")) workflowBtns.push(`<button class="btn btn-outline btn-sm text-danger" onclick="PPDIPages.deleteMember('${m.id}')">Hapus</button>`);
 
     UI.openModal({

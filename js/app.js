@@ -412,9 +412,18 @@
         ${isFirstTimeReminder ? `<div class="callout warn mb-12" style="font-size:12.3px"><strong>Demi keamanan akun:</strong> Anda masih memakai kata sandi awal. Silakan ganti dengan kata sandi pribadi Anda sekarang.</div>` : ""}
         <div id="profile-err" class="callout danger hidden mb-12" style="font-size:12.3px"></div>
         <form id="own-profile-form">
-          <div class="form-group mb-12">
-            <label class="form-label">Peran (ditetapkan Super Admin)</label>
-            <input class="form-control" value="${S.esc(S.ROLE_LABELS[u.role])}" readonly />
+          <div class="callout mb-12" style="font-size:11.8px">
+            Perubahan di sini <strong>hanya berlaku untuk akun Anda sendiri</strong> (<span class="mono">@${S.esc(u.username || "-")}</span>) — tidak mengubah akun anggota lain maupun data resmi SK/KTA.
+          </div>
+          <div class="grid-2" style="gap:10px;margin-bottom:12px">
+            <div class="form-group">
+              <label class="form-label">Peran</label>
+              <input class="form-control" value="${S.esc(S.ROLE_LABELS[u.role])}" readonly />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Username Login (Tetap)</label>
+              <input class="form-control mono" value="@${S.esc(u.username || "-")}" readonly />
+            </div>
           </div>
           <div class="form-group mb-12">
             <label class="form-label">Nama Lengkap</label>
@@ -440,7 +449,7 @@
             </div>
           </div>
         </form>`,
-      footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button class="btn btn-primary" onclick="PPDIApp.saveOwnProfile()">Simpan Perubahan</button>`
+      footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button id="save-profile-btn" class="btn btn-primary" onclick="PPDIApp.saveOwnProfile()">Simpan Perubahan</button>`
     });
   }
 
@@ -449,7 +458,9 @@
     if (!form.reportValidity()) return;
     const fd = new FormData(form);
     const err = document.getElementById("profile-err");
+    const btn = document.getElementById("save-profile-btn");
     err.classList.add("hidden");
+    if (btn) { btn.disabled = true; btn.textContent = "Menyimpan..."; }
     const res = await global.PPDICloud.updateSelf({
       name: fd.get("name"),
       email: fd.get("email"),
@@ -458,6 +469,7 @@
       newPassword: fd.get("newPassword")
     });
     if (!res.ok) {
+      if (btn) { btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
       err.textContent = res.message;
       err.classList.remove("hidden");
       return;

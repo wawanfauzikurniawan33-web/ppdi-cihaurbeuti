@@ -738,67 +738,117 @@
     PPDIApp.rerender();
   }
 
-  function openAccountForm() {
+  function genTempPassword() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    let out = "Ppdi#";
+    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function suggestUsername(member, users) {
+    const base = String(member.fullName || "anggota").replace(/,.*$/, "").trim().toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).join(".") || "anggota";
+    const vObj = S.getState().villages.find((v) => v.id === member.villageId);
+    let candidate = `${base}${vObj ? "." + vObj.code : ""}`;
+    let bump = 1;
+    while (users.some((u) => (u.username || "").toLowerCase() === candidate)) {
+      bump += 1;
+      candidate = `${base}${vObj ? "." + vObj.code : ""}${bump}`;
+    }
+    return candidate;
+  }
+
+  function openAccountForm(preselectMemberId) {
     const st = S.getState();
+    const linkedByMember = {};
+    st.users.forEach((usr) => { if (usr.memberId) linkedByMember[usr.memberId] = usr.username || "aktif"; });
+    const preMem = preselectMemberId ? st.members.find((m) => m.id === preselectMemberId) : null;
+    const defaultRole = preMem ? "anggota" : "ketua_pk";
+    const initPw = genTempPassword();
+
     UI.openModal({
-      title: "Buat Akun Pengguna Baru",
+      title: preMem ? `Buat Akun Anggota — ${preMem.fullName}` : "Buat Akun Pengguna Baru",
       body: `
         <div id="acc-err" class="callout danger hidden mb-12" style="font-size:12.3px"></div>
         <form id="acc-form" class="form-grid">
           <div class="form-group span-2">
             <label class="form-label">Peran Akun <span class="req">*</span></label>
             <select id="acc-role" name="role" class="form-control">
-              <option value="ketua_pk">Ketua PPDI PK</option>
+              <option value="ketua_pk" ${defaultRole === "ketua_pk" ? "selected" : ""}>Ketua PPDI PK</option>
               <option value="sekretaris">Sekretaris</option>
               <option value="bendahara">Bendahara</option>
               <option value="pengurus_desa">Pengurus Desa</option>
-              <option value="anggota">Anggota PPDI</option>
+              <option value="anggota" ${defaultRole === "anggota" ? "selected" : ""}>Anggota PPDI</option>
               <option value="auditor">Auditor / Reviewer</option>
             </select>
-            <span class="form-help">Super Admin dibatasi 1 akun utama (tidak dapat dibuat ulang).</span>
+            <span class="form-help">Super Admin dibatasi 1 akun utama. Setiap anggota memiliki 1 akun sendiri yang terpisah.</span>
+          </div>
+          <div class="form-group span-2" id="acc-member-wrap" style="display:none">
+            <label class="form-label">Hubungkan ke Data Anggota (1 Anggota = 1 Akun Unik)</label>
+            <select id="acc-member-sel" name="memberId" class="form-control">
+              <option value="">— Pilih anggota untuk isi otomatis —</option>
+              ${st.members.map((m) => {
+                const taken = linkedByMember[m.id];
+                const isSel = preselectMemberId && m.id === preselectMemberId;
+                return `<option value="${m.id}" ${isSel ? "selected" : ""} ${taken && !isSel ? "disabled" : ""}>${S.esc(m.fullName)} — Desa ${S.esc(S.villageName(m.villageId))}${taken ? ` (Sudah ada akun @${S.esc(taken)})` : ""}</option>`;
+              }).join("")}
+            </select>
+          </div>
+          <div class="form-group" id="acc-village-wrap" style="display:none">
+            <label class="form-label">Desa (Untuk Pengurus Desa)</label>
+            <select id="acc-village-sel" name="villageId" class="form-control">
+              ${st.villages.map((v) => `<option value="${v.id}" ${preMem && preMem.villageId === v.id ? "selected" : ""}>Desa ${S.esc(v.name)}</option>`).join("")}
+            </select>
           </div>
           <div class="form-group">
             <label class="form-label">Nama Lengkap <span class="req">*</span></label>
-            <input name="name" class="form-control" required placeholder="Nama pemilik akun" />
+            <input id="acc-name" name="name" class="form-control" required placeholder="Nama pemilik akun" value="${S.esc(preMem ? preMem.fullName : "")}" />
           </div>
           <div class="form-group">
             <label class="form-label">No. WhatsApp / HP</label>
-            <input name="phone" class="form-control" placeholder="08xxxxxxxxxx" />
+            <input id="acc-phone" name="phone" class="form-control" placeholder="08xxxxxxxxxx" value="${S.esc(preMem ? (preMem.phone || "") : "")}" />
           </div>
           <div class="form-group">
-            <label class="form-label">Username Login <span class="req">*</span></label>
-            <input name="username" class="form-control mono" required placeholder="contoh: ketua.chb" />
+            <label class="form-label">Username Login Unik <span class="req">*</span></label>
+            <input id="acc-username" name="username" class="form-control mono" required placeholder="contoh: hendra.01" value="${S.esc(preMem ? suggestUsername(preMem, st.users) : "")}" />
           </div>
           <div class="form-group">
             <label class="form-label">Email (Opsional)</label>
             <input name="email" type="email" class="form-control" placeholder="email@contoh.id" />
           </div>
-          <div class="form-group" id="acc-village-wrap" style="display:none">
-            <label class="form-label">Desa (Untuk Pengurus Desa)</label>
-            <select name="villageId" class="form-control">
-              ${st.villages.map((v) => `<option value="${v.id}">Desa ${S.esc(v.name)}</option>`).join("")}
-            </select>
-          </div>
-          <div class="form-group" id="acc-member-wrap" style="display:none">
-            <label class="form-label">Hubungkan ke Data Anggota</label>
-            <select name="memberId" class="form-control">
-              <option value="">— Tanpa tautan —</option>
-              ${st.members.map((m) => `<option value="${m.id}">${S.esc(m.fullName)} — ${S.esc(S.villageName(m.villageId))}</option>`).join("")}
-            </select>
-          </div>
           <div class="form-group span-2">
-            <label class="form-label">Kata Sandi Awal (min. 6 karakter) <span class="req">*</span></label>
-            <input name="password" type="text" class="form-control mono" required minlength="6" placeholder="Contoh: Ppdi2026!" />
-            <span class="form-help">Pengguna akan diminta mengganti kata sandi ini sendiri saat pertama kali masuk.</span>
+            <label class="form-label">Kata Sandi Awal Unik (min. 6 karakter) <span class="req">*</span></label>
+            <div class="flex gap-8">
+              <input id="acc-password" name="password" type="text" class="form-control mono" required minlength="6" value="${S.esc(initPw)}" style="flex:1" />
+              <button type="button" id="acc-rand-pw" class="btn btn-outline btn-sm">Acak</button>
+            </div>
+            <span class="form-help">Pengguna wajib mengganti kata sandi sendiri saat pertama kali masuk.</span>
           </div>
         </form>`,
       footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button class="btn btn-primary" onclick="PPDIPages.saveAccount()">Buat Akun</button>`,
       onOpen: () => {
         const sel = document.getElementById("acc-role");
+        const mSel = document.getElementById("acc-member-sel");
+        const vSel = document.getElementById("acc-village-sel");
+        const randBtn = document.getElementById("acc-rand-pw");
         const sync = () => {
           document.getElementById("acc-village-wrap").style.display = sel.value === "pengurus_desa" ? "flex" : "none";
           document.getElementById("acc-member-wrap").style.display = (sel.value === "anggota" || sel.value === "pengurus_desa") ? "flex" : "none";
         };
+        if (mSel) {
+          mSel.addEventListener("change", () => {
+            const mem = st.members.find((x) => x.id === mSel.value);
+            if (!mem) return;
+            document.getElementById("acc-name").value = mem.fullName || "";
+            document.getElementById("acc-phone").value = mem.phone || "";
+            document.getElementById("acc-username").value = suggestUsername(mem, st.users);
+            if (vSel && mem.villageId) vSel.value = mem.villageId;
+          });
+        }
+        if (randBtn) {
+          randBtn.addEventListener("click", () => {
+            document.getElementById("acc-password").value = genTempPassword();
+          });
+        }
         sel.addEventListener("change", sync);
         sync();
       }
