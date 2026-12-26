@@ -434,17 +434,25 @@
                   </div>` : ""}
                 </form>
               </details>`;
-          })() : settingsTab === "akun" ? `
+          })() : settingsTab === "akun" ? (() => {
+            const linkedSet = new Set(st.users.map((x) => x.memberId).filter(Boolean));
+            const missingCount = st.members.filter((m) => m.status === "active" && !linkedSet.has(m.id)).length;
+            return `
             <div class="flex flex-wrap justify-between items-center gap-12 mb-12">
               <div>
                 <h4 class="mt-0 mb-0" style="color:var(--navy-900)">Kelola Akun Pengguna (${st.users.length})</h4>
-                <p class="form-help mt-0 mb-0"><strong>Super Admin hanya 1 akun.</strong> Akun Ketua, Sekretaris, Bendahara, Pengurus Desa, Anggota, dan Auditor dibuat di sini. Setiap pengguna dapat mengganti nama &amp; kata sandi sendiri setelah login.</p>
+                <p class="form-help mt-0 mb-0"><strong>Super Admin hanya 1 akun.</strong> Anggota cukup masuk pakai <strong>Username, Email, atau No. HP</strong>. Ganti nama &amp; sandi sendiri lewat menu <em>Profil &amp; Sandi</em>.</p>
               </div>
-              ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.openAccountForm()">+ Buat Akun Baru</button>` : ""}
+              ${isAdmin ? `<div class="flex gap-8 flex-wrap">
+                ${missingCount > 0
+                  ? `<button type="button" class="btn btn-gold btn-sm" onclick="PPDIPages.openBulkAccountModal()">Buat Akun Semua Anggota (${missingCount})</button>`
+                  : `<button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.openBulkAccountModal()">Buat Akun Massal</button>`}
+                <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.openAccountForm()">+ Buat Akun Baru</button>
+              </div>` : ""}
             </div>
             <div class="callout ${isAdmin ? "success" : "warn"} mb-12" style="font-size:12px">
               ${isAdmin
-                ? `<strong>Sinkronisasi Cloud Aktif:</strong> Semua akun yang dibuat di sini langsung tersimpan di server <strong>Supabase</strong>. Ketua, pengurus, dan anggota dapat langsung masuk dari HP, tablet, atau laptop masing-masing menggunakan username dan kata sandi awal.`
+                ? `<strong>Cara Termudah (1 Klik):</strong> Tekan <strong>Buat Akun Semua Anggota</strong> untuk membuat akun otomatis bagi seluruh anggota aktif sekaligus, lalu tekan <strong>Kirim WA</strong> pada tiap nama. Akun langsung tersimpan di server <strong>Supabase</strong>.`
                 : `<strong>Mode Baca Saja:</strong> Pembuatan akun, reset kata sandi, dan penonaktifan akun hanya dapat dilakukan oleh <strong>Super Admin</strong>.`}
             </div>
             <div class="table-wrap">
@@ -460,6 +468,7 @@
                       ${usr.active === false ? `<span class="badge badge-danger">Nonaktif</span>` : `<span class="badge badge-success">Aktif</span>`}
                     </td>
                     ${isAdmin ? `<td><div class="actions-cell">
+                      <button class="btn btn-success btn-xs" onclick="PPDIPages.waShareUser('${usr.id}')">Kirim WA</button>
                       <button class="btn btn-outline btn-xs" onclick="PPDIPages.promptResetPassword('${usr.id}')">Reset Sandi</button>
                       ${usr.role !== "super_admin" ? `
                         <button class="btn btn-ghost btn-xs" onclick="PPDIPages.toggleAccount('${usr.id}')">${usr.active === false ? "Aktifkan" : "Nonaktifkan"}</button>
@@ -468,7 +477,8 @@
                   </tr>`).join("")}
                 </tbody>
               </table>
-            </div>` : settingsTab === "tampilan" ? (() => {
+            </div>`;
+          })() : settingsTab === "tampilan" ? (() => {
             const curT = global.PPDIApp.getTheme();
             const curD = global.PPDIApp.getDimLevel();
             return `
@@ -738,6 +748,41 @@
     PPDIApp.rerender();
   }
 
+  let lastBulkCreated = [];
+
+  function normalizeWaDigits(phone) {
+    let d = String(phone || "").replace(/\D+/g, "");
+    if (!d) return "";
+    if (d.startsWith("0")) d = "62" + d.slice(1);
+    else if (d.startsWith("8")) d = "62" + d;
+    return d.length >= 9 ? d : "";
+  }
+
+  function waShareUrl(phone, text) {
+    const digits = normalizeWaDigits(phone);
+    const enc = encodeURIComponent(String(text || ""));
+    return digits ? `https://wa.me/${digits}?text=${enc}` : `https://wa.me/?text=${enc}`;
+  }
+
+  function buildNewAccountWaText(u, password) {
+    const roleLabel = S.ROLE_LABELS[u.role] || u.role;
+    const hpNote = u.phone ? ` (atau No. HP ${u.phone})` : "";
+    return `Assalamu'alaikum ${u.name},\nAkun PPDI PK Kec. Cihaurbeuti Anda sudah aktif.\n\nLink Aplikasi: ${S.getAppBaseUrl()}\nPeran: ${roleLabel}\nMasuk pakai Username: ${u.username}${hpNote}\nSandi Awal: ${password}\n\nSetelah masuk, silakan ganti sandi sendiri melalui menu Profil & Sandi.`;
+  }
+
+  function buildExistingUserWaText(u) {
+    const roleLabel = S.ROLE_LABELS[u.role] || u.role;
+    const hpNote = u.phone ? ` atau No. HP ${u.phone}` : "";
+    return `Assalamu'alaikum ${u.name},\nBerikut info akses aplikasi PPDI PK Kec. Cihaurbeuti Anda:\n\nLink Aplikasi: ${S.getAppBaseUrl()}\nPeran: ${roleLabel}\nMasuk pakai Username: ${u.username}${hpNote}\n\nJika lupa kata sandi, silakan hubungi Super Admin PK untuk reset sandi.`;
+  }
+
+  function waShareUser(userId) {
+    const u = S.userById(userId);
+    if (!u) return;
+    const url = waShareUrl(u.phone, buildExistingUserWaText(u));
+    window.open(url, "_blank", "noopener");
+  }
+
   function genTempPassword() {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
     let out = "Ppdi#";
@@ -745,15 +790,21 @@
     return out;
   }
 
-  function suggestUsername(member, users) {
-    const base = String(member.fullName || "anggota").replace(/,.*$/, "").trim().toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).join(".") || "anggota";
+  function suggestUsername(member, users, extraUsed) {
+    const firstWord = String(member.fullName || "anggota").replace(/,.*$/, "").trim().toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean)[0] || "anggota";
     const vObj = S.getState().villages.find((v) => v.id === member.villageId);
-    let candidate = `${base}${vObj ? "." + vObj.code : ""}`;
-    let bump = 1;
-    while (users.some((u) => (u.username || "").toLowerCase() === candidate)) {
+    const vCode = vObj ? String(vObj.code || "").replace(/\D+/g, "") : "";
+    const base = `${firstWord}${vCode}` || "anggota";
+    const isTaken = (uName) =>
+      users.some((u) => (u.username || "").toLowerCase() === uName) ||
+      (extraUsed && extraUsed.has(uName));
+    let candidate = base;
+    let bump = 2;
+    while (isTaken(candidate)) {
+      candidate = `${base}${bump}`;
       bump += 1;
-      candidate = `${base}${vObj ? "." + vObj.code : ""}${bump}`;
     }
+    if (extraUsed) extraUsed.add(candidate);
     return candidate;
   }
 
@@ -809,7 +860,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Username Login Unik <span class="req">*</span></label>
-            <input id="acc-username" name="username" class="form-control mono" required placeholder="contoh: hendra.01" value="${S.esc(preMem ? suggestUsername(preMem, st.users) : "")}" />
+            <input id="acc-username" name="username" class="form-control mono" required placeholder="contoh: hendra01" value="${S.esc(preMem ? suggestUsername(preMem, st.users) : "")}" />
           </div>
           <div class="form-group">
             <label class="form-label">Email (Opsional)</label>
@@ -876,17 +927,252 @@
     const u = res.user;
     S.getState().users.push(u);
     S.saveLocalOnly();
-    const msg = `Akun PPDI PK Kecamatan Cihaurbeuti\nLink: ${S.getAppBaseUrl()}\nPeran: ${S.ROLE_LABELS[u.role]}\nUsername: ${u.username}\nKata Sandi Awal: ${pw}\n(Segera ganti kata sandi Anda setelah masuk melalui menu Profil & Sandi.)`;
+    const msg = buildNewAccountWaText(u, pw);
+    const waUrl = waShareUrl(u.phone, msg);
     UI.openModal({
       title: "Akun Berhasil Dibuat di Cloud",
       size: "sm",
       body: `
-        <p class="mt-0" style="font-size:13px">Akun <strong>${S.esc(u.name)}</strong> sudah aktif di server cloud. Kirimkan info login ini untuk masuk dari HP/laptop mana pun:</p>
+        <p class="mt-0" style="font-size:13px">Akun <strong>${S.esc(u.name)}</strong> sudah aktif di server cloud. Langsung kirim lewat WhatsApp atau salin info login:</p>
         <pre class="mono" style="background:var(--navy-50);padding:12px;border-radius:9px;border:1px solid var(--border);font-size:12px;white-space:pre-wrap;margin:0">${S.esc(msg)}</pre>`,
       footer: `
+        <a class="btn btn-success" href="${S.esc(waUrl)}" target="_blank" rel="noopener">Kirim WA</a>
         <button class="btn btn-gold" onclick="PPDIStore.copyText(this.dataset.msg,'Info login disalin!')" data-msg="${S.esc(msg)}">Salin Info Login</button>
         <button class="btn btn-primary" onclick="PPDIUI.closeModal(); PPDIApp.rerender()">Selesai</button>`
     });
+  }
+
+  function getMissingActiveMembers(villageId) {
+    const st = S.getState();
+    const linked = new Set(st.users.map((u) => u.memberId).filter(Boolean));
+    return st.members.filter((m) =>
+      m.status === "active" &&
+      !linked.has(m.id) &&
+      (!villageId || m.villageId === villageId)
+    );
+  }
+
+  function openBulkAccountModal(preselectVillageId) {
+    const st = S.getState();
+    const allMissing = getMissingActiveMembers("");
+    const initialVillage = preselectVillageId || "";
+    const draftCount = st.members.filter((m) => m.status !== "active").length;
+
+    if (!allMissing.length) {
+      UI.openModal({
+        title: "Semua Anggota Aktif Sudah Punya Akun",
+        size: "sm",
+        body: `<div class="callout success" style="font-size:13px">
+          Seluruh anggota berstatus <strong>Aktif</strong> sudah memiliki akun login masing-masing.
+          ${draftCount > 0 ? `<br/><br/>Catatan: Ada <strong>${draftCount} anggota</strong> masih berstatus draft/proses. Aktifkan dulu di menu Anggota agar bisa dibuatkan akun otomatis.` : ""}
+        </div>`,
+        footer: `<button class="btn btn-primary" onclick="PPDIUI.closeModal()">Mengerti</button>`
+      });
+      return;
+    }
+
+    const initTargets = getMissingActiveMembers(initialVillage);
+    UI.openModal({
+      title: "Buat Akun Otomatis untuk Semua Anggota",
+      size: "md",
+      body: `
+        <div id="bulk-err" class="callout danger hidden mb-12" style="font-size:12.3px"></div>
+        <div class="callout success mb-12" style="font-size:12.5px">
+          Cukup <strong>1 klik</strong>: sistem otomatis membuat username pendek (mis. <span class="mono">hendra01</span>) untuk tiap anggota aktif yang belum punya akun. Semua akun langsung terhubung ke data masing-masing dan bisa masuk pakai <strong>Username</strong> atau <strong>No. HP</strong>.
+        </div>
+        <form id="bulk-acc-form" class="form-grid">
+          <div class="form-group span-2">
+            <label class="form-label">Pilih Cakupan Desa</label>
+            <select id="bulk-village" name="villageId" class="form-control">
+              <option value="" ${!initialVillage ? "selected" : ""}>Semua Desa (${allMissing.length} anggota belum punya akun)</option>
+              ${st.villages.map((v) => {
+                const cnt = getMissingActiveMembers(v.id).length;
+                return `<option value="${v.id}" ${initialVillage === v.id ? "selected" : ""} ${cnt === 0 ? "disabled" : ""}>Desa ${S.esc(v.name)} (${cnt} anggota)</option>`;
+              }).join("")}
+            </select>
+          </div>
+          <div class="form-group span-2">
+            <label class="form-label">Pilihan Kata Sandi Awal</label>
+            <label class="flex items-center gap-8" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer">
+              <input type="radio" name="pwMode" value="random" checked />
+              <span><strong>Otomatis acak per anggota</strong> (direkomendasikan — paling aman)</span>
+            </label>
+            <label class="flex items-center gap-8 mt-8" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer">
+              <input type="radio" name="pwMode" value="shared" />
+              <span><strong>Pakai 1 sandi awal sama untuk semua</strong> (mudah diumumkan di grup WA)</span>
+            </label>
+          </div>
+          <div class="form-group span-2" id="bulk-shared-wrap" style="display:none">
+            <label class="form-label">Sandi Awal Bersama (min. 6 karakter)</label>
+            <input id="bulk-shared-pw" name="sharedPw" type="text" class="form-control mono" placeholder="contoh: ppdi2026" value="ppdi2026" minlength="6" />
+            <span class="form-help">Setiap anggota tetap diminta mengganti sandi sendiri saat pertama kali masuk.</span>
+          </div>
+        </form>
+        <div id="bulk-progress" class="callout hidden mt-12" style="font-size:12.5px"></div>`,
+      footer: `
+        <button id="bulk-cancel-btn" class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button>
+        <button id="bulk-submit-btn" class="btn btn-gold" onclick="PPDIPages.runBulkCreateAccounts()">Buat ${initTargets.length} Akun Sekarang</button>`,
+      onOpen: () => {
+        const vSel = document.getElementById("bulk-village");
+        const submitBtn = document.getElementById("bulk-submit-btn");
+        const sharedWrap = document.getElementById("bulk-shared-wrap");
+        const updateCount = () => {
+          const n = getMissingActiveMembers(vSel.value).length;
+          submitBtn.textContent = `Buat ${n} Akun Sekarang`;
+          submitBtn.disabled = n === 0;
+        };
+        vSel.addEventListener("change", updateCount);
+        document.querySelectorAll("input[name='pwMode']").forEach((r) => {
+          r.addEventListener("change", () => {
+            sharedWrap.style.display = r.value === "shared" && r.checked ? "flex" : "none";
+          });
+        });
+      }
+    });
+  }
+
+  async function runBulkCreateAccounts() {
+    const err = document.getElementById("bulk-err");
+    const prog = document.getElementById("bulk-progress");
+    const btn = document.getElementById("bulk-submit-btn");
+    const cancelBtn = document.getElementById("bulk-cancel-btn");
+    const vSel = document.getElementById("bulk-village");
+    err.classList.add("hidden");
+
+    const modeEl = document.querySelector("input[name='pwMode']:checked");
+    const pwMode = modeEl ? modeEl.value : "random";
+    const sharedPw = (document.getElementById("bulk-shared-pw").value || "").trim();
+    if (pwMode === "shared" && sharedPw.length < 6) {
+      err.textContent = "Sandi awal bersama minimal 6 karakter.";
+      err.classList.remove("hidden");
+      return;
+    }
+
+    const targets = getMissingActiveMembers(vSel ? vSel.value : "");
+    if (!targets.length) {
+      err.textContent = "Tidak ada anggota aktif tanpa akun pada pilihan desa ini.";
+      err.classList.remove("hidden");
+      return;
+    }
+
+    const usedLocal = new Set();
+    const allItems = targets.map((m) => ({
+      memberId: m.id,
+      name: m.fullName,
+      phone: m.phone || "",
+      villageId: m.villageId,
+      username: suggestUsername(m, S.getState().users, usedLocal),
+      password: pwMode === "shared" ? sharedPw : genTempPassword()
+    }));
+
+    btn.disabled = true;
+    cancelBtn.disabled = true;
+    prog.classList.remove("hidden");
+
+    const allCreated = [];
+    const allSkipped = [];
+    const batchSize = 50;
+
+    for (let i = 0; i < allItems.length; i += batchSize) {
+      const batch = allItems.slice(i, i + batchSize);
+      const end = Math.min(i + batchSize, allItems.length);
+      prog.textContent = `Membuat akun ${i + 1}–${end} dari ${allItems.length} anggota di server cloud...`;
+      btn.textContent = `Memproses (${end}/${allItems.length})...`;
+      const res = await global.PPDICloud.bulkCreateMemberAccounts(batch);
+      if (!res.ok) {
+        err.textContent = res.message || "Gagal membuat akun massal.";
+        err.classList.remove("hidden");
+        btn.disabled = false;
+        cancelBtn.disabled = false;
+        btn.textContent = "Coba Lagi";
+        return;
+      }
+      if (Array.isArray(res.created)) {
+        res.created.forEach((entry) => {
+          if (entry && entry.user) {
+            S.getState().users.push(entry.user);
+            allCreated.push(entry);
+          }
+        });
+      }
+      if (Array.isArray(res.skipped)) allSkipped.push(...res.skipped);
+    }
+
+    S.saveLocalOnly();
+    lastBulkCreated = allCreated;
+    showBulkResultModal(allCreated, allSkipped);
+  }
+
+  function buildBulkShareText(entries) {
+    const lines = [
+      "DAFTAR AKUN PPDI PK KEC. CIHAURBEUTI",
+      `Link Aplikasi: ${S.getAppBaseUrl()}`,
+      "(Masuk pakai Username atau No. HP terdaftar; wajib ganti sandi saat pertama masuk.)",
+      ""
+    ];
+    entries.forEach((e, idx) => {
+      const u = e.user;
+      lines.push(`${idx + 1}. ${u.name} (${S.villageName(u.villageId)})`);
+      lines.push(`   Username: ${u.username} | Sandi Awal: ${e.password}`);
+    });
+    return lines.join("\n");
+  }
+
+  function showBulkResultModal(created, skipped) {
+    UI.openModal({
+      title: `Selesai! ${created.length} Akun Siap Dibagikan`,
+      size: "lg",
+      body: `
+        <div class="callout ${created.length ? "success" : "warn"} mb-12" style="font-size:12.5px">
+          <strong>${created.length} akun baru</strong> berhasil aktif di server cloud${skipped.length ? ` (${skipped.length} dilewati karena sudah punya akun atau data belum lengkap)` : ""}.
+          <br/>Segera bagikan lewat <strong>Kirim WA</strong> atau simpan cadangan lewat <strong>Unduh CSV</strong> sebelum menutup jendela ini (sandi awal hanya tampil sekali demi keamanan).
+        </div>
+        ${created.length ? `
+          <div class="flex gap-8 flex-wrap mb-12">
+            <button type="button" class="btn btn-gold btn-sm" onclick="PPDIPages.copyBulkText()">Salin Semua Daftar</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.downloadBulkAccountsCSV()">Unduh CSV / Excel</button>
+          </div>
+          <div class="table-wrap" style="max-height:330px;overflow:auto">
+            <table class="data-table">
+              <thead><tr><th>Nama &amp; Desa</th><th>Username</th><th>Sandi Awal</th><th>Bagikan</th></tr></thead>
+              <tbody>
+                ${created.map((e) => {
+                  const u = e.user;
+                  const waUrl = waShareUrl(u.phone, buildNewAccountWaText(u, e.password));
+                  return `<tr>
+                    <td><strong>${S.esc(u.name)}</strong><div class="text-muted" style="font-size:11px">Desa ${S.esc(S.villageName(u.villageId))}${u.phone ? ` • ${S.esc(u.phone)}` : " • (tanpa No. HP)"}</div></td>
+                    <td class="mono" style="font-size:12px">${S.esc(u.username)}</td>
+                    <td class="mono" style="font-size:12px">${S.esc(e.password)}</td>
+                    <td><a class="btn btn-success btn-xs" href="${S.esc(waUrl)}" target="_blank" rel="noopener">Kirim WA</a></td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>` : ""}`,
+      footer: `<button class="btn btn-primary" onclick="PPDIUI.closeModal(); PPDIApp.rerender()">Selesai</button>`
+    });
+  }
+
+  function copyBulkText() {
+    if (!lastBulkCreated.length) return;
+    S.copyText(buildBulkShareText(lastBulkCreated), "Daftar semua akun berhasil disalin!");
+  }
+
+  function downloadBulkAccountsCSV() {
+    if (!lastBulkCreated.length) return;
+    const base = S.getAppBaseUrl();
+    S.exportCSV(
+      `akun_anggota_ppdi_${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Nama", "Desa", "No. HP", "Username", "Sandi Awal", "Link Aplikasi"],
+      lastBulkCreated.map((e) => [
+        e.user.name,
+        S.villageName(e.user.villageId),
+        e.user.phone || "",
+        e.user.username,
+        e.password,
+        base
+      ])
+    );
   }
 
   async function promptResetPassword(userId) {
@@ -1009,6 +1295,7 @@
     renderLaporan, exportVillageRecapCSV,
     renderPengaturan, setSettingsTab, toggleSetting, saveOrgProfile, downloadBackup, restoreBackup, confirmReset,
     openAccountForm, saveAccount, promptResetPassword, toggleAccount, removeAccount,
+    openBulkAccountModal, runBulkCreateAccounts, copyBulkText, downloadBulkAccountsCSV, waShareUser,
     saveCloudConfig, testCloudNow, openCloudLogin, doCloudLogin, syncPushMembers, syncPullMembers, cloudLogout,
     openAnnouncementForm, saveAnnouncement
   });

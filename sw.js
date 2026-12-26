@@ -1,23 +1,23 @@
 /* Service Worker — Network-First Shell Cache untuk PWA PPDI PK Kecamatan Cihaurbeuti */
-const CACHE_NAME = "ppdi-chb-v24";
+const CACHE_NAME = "ppdi-chb-v25";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/styles.css?v=24",
+  "./css/styles.css?v=25",
   "./assets/logo-ppdi.png",
   "./assets/logo-ppdi.jpg",
   "./assets/icon-ppdi-512.png",
   "./assets/wallpaper-corner.jpg",
-  "./js/qrcode.js?v=24",
-  "./js/charts.js?v=24",
-  "./js/seed.js?v=24",
-  "./js/store.js?v=24",
-  "./js/cloud.js?v=24",
-  "./js/pages-core.js?v=24",
-  "./js/pages-ops.js?v=24",
-  "./js/pages-admin.js?v=24",
-  "./js/app.js?v=24"
+  "./js/qrcode.js?v=25",
+  "./js/charts.js?v=25",
+  "./js/seed.js?v=25",
+  "./js/store.js?v=25",
+  "./js/cloud.js?v=25",
+  "./js/pages-core.js?v=25",
+  "./js/pages-ops.js?v=25",
+  "./js/pages-admin.js?v=25",
+  "./js/app.js?v=25"
 ];
 
 self.addEventListener("install", (event) => {

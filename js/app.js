@@ -106,8 +106,8 @@
 
             <form id="login-form" autocomplete="on">
               <div class="form-group mb-12">
-                <label class="form-label" for="login-identifier">Username atau Email</label>
-                <input id="login-identifier" name="identifier" type="text" class="form-control" placeholder="Masukkan username atau email" autocomplete="username" required />
+                <label class="form-label" for="login-identifier">Username, Email, atau No. HP</label>
+                <input id="login-identifier" name="identifier" type="text" class="form-control" placeholder="Masukkan username, email, atau no. HP" autocomplete="username" required />
               </div>
               <div class="form-group mb-16">
                 <label class="form-label" for="login-pass">Kata Sandi</label>
@@ -120,7 +120,7 @@
             </form>
 
             <div class="auth-help-note">
-              Akun pengguna dibuat oleh <strong>Super Admin</strong>. Hubungi pengurus kecamatan bila belum memiliki akun atau lupa kata sandi.
+              Bisa masuk dengan <strong>Username</strong>, <strong>Email</strong>, atau <strong>No. HP/WA</strong> terdaftar. Belum punya akun atau lupa sandi? Hubungi Super Admin PK.
             </div>
 
             <div class="auth-links">

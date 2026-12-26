@@ -200,6 +200,7 @@
   function fetchMe() { return callAdminUsers({ action: "me" }); }
   function listProfiles() { return callAdminUsers({ action: "list" }); }
   function createProfile(data) { return callAdminUsers(Object.assign({ action: "create" }, data)); }
+  function bulkCreateMemberAccounts(items) { return callAdminUsers({ action: "bulk_create", items }); }
   function updateSelf(data) { return callAdminUsers(Object.assign({ action: "update_self" }, data)); }
   function resetPassword(userId, newPassword) { return callAdminUsers({ action: "reset_password", userId, newPassword }); }
   function toggleActive(userId) { return callAdminUsers({ action: "toggle_active", userId }); }
@@ -566,7 +567,7 @@
   global.PPDICloud = {
     getConfig, saveConfig, isConfigured, getSession, ensureValidSession,
     testConnection, loginWithPassword, signIn, signOut,
-    fetchMe, listProfiles, createProfile, updateSelf, resetPassword, toggleActive, deleteProfile,
+    fetchMe, listProfiles, createProfile, bulkCreateMemberAccounts, updateSelf, resetPassword, toggleActive, deleteProfile,
     verifyKtaPublic, pullAll, scheduleSync, syncDirty,
     pushLocalMembers, pullMembersToLocal
   };

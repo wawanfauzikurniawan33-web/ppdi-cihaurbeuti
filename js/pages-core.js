@@ -498,6 +498,8 @@
 
     // MODE 1: Tampilan 11 Desa Terpisah (Grid Folder Desa)
     if (!isScopedDesa && !isSingleAnggota && memberView === "desa" && !selectedVillageId) {
+      const linkedSet = new Set(st.users.map((usr) => usr.memberId).filter(Boolean));
+      const missingAccCount = st.members.filter((m) => m.status === "active" && !linkedSet.has(m.id)).length;
       el.innerHTML = `
         ${stepperAndStats}
         <div class="card">
@@ -507,6 +509,7 @@
               <p class="card-subtitle">Pilih salah satu desa untuk melihat dan mengelola daftar anggota, umur, dan sisa masa jabatan s.d. 60 tahun khusus desa tersebut.</p>
             </div>
             <div class="flex gap-8 flex-wrap">
+              ${S.can("pengaturan", "manage") && missingAccCount > 0 ? `<button class="btn btn-gold btn-sm" onclick="PPDIPages.openBulkAccountModal()">Buat Akun Semua (${missingAccCount})</button>` : ""}
               ${S.can("laporan", "export") ? `<button class="btn btn-outline btn-sm" onclick="PPDIPages.exportMembersCSV()">Export Semua CSV</button>` : ""}
               ${S.can("anggota", "create") ? `<button class="btn btn-primary btn-sm" onclick="PPDIPages.openMemberForm()">+ Registrasi Anggota</button>` : ""}
             </div>
@@ -562,7 +565,10 @@
 
     el.innerHTML = `
       ${stepperAndStats}
-      ${activeVillageObj && vColor ? `
+      ${activeVillageObj && vColor ? (() => {
+        const linkedSetV = new Set(st.users.map((usr) => usr.memberId).filter(Boolean));
+        const vMissingCount = st.members.filter((m) => m.villageId === activeVillageObj.id && m.status === "active" && !linkedSetV.has(m.id)).length;
+        return `
         <div class="village-active-banner" style="--vc:${vColor.start};--vc2:${vColor.end}">
           <div class="flex items-center gap-12 flex-wrap">
             ${!isScopedDesa && !isSingleAnggota ? `<button class="btn btn-glass btn-sm" onclick="PPDIPages.setMemberView('desa', null)">← Semua 11 Desa</button>` : ""}
@@ -572,10 +578,12 @@
             </div>
           </div>
           <div class="flex gap-8 flex-wrap">
+            ${S.can("pengaturan", "manage") && vMissingCount > 0 ? `<button class="btn btn-glass btn-sm" onclick="PPDIPages.openBulkAccountModal('${activeVillageObj.id}')">Buat Akun Desa (${vMissingCount})</button>` : ""}
             ${S.can("laporan", "export") ? `<button class="btn btn-glass btn-sm" onclick="PPDIPages.exportMembersCSV('${activeVillageObj.id}')">Export CSV Desa</button>` : ""}
             ${S.can("anggota", "create") ? `<button class="btn btn-gold btn-sm" onclick="PPDIPages.openMemberForm(null, '${activeVillageObj.id}')">+ Tambah Anggota ${S.esc(activeVillageObj.name)}</button>` : ""}
           </div>
-        </div>` : ""}
+        </div>`;
+      })() : ""}
 
       <div class="card">
         <div class="card-header">
@@ -795,6 +803,7 @@
           <button type="button" class="btn btn-outline btn-xs" data-url="${S.esc(ktaUrl)}" onclick="PPDIStore.copyText(this.dataset.url, 'Link QR KTA berhasil disalin!')">Salin Link</button>
         </div>`,
       footer: `
+        ${S.can("pengaturan", "manage") && !S.getState().users.some((x) => x.memberId === m.id) ? `<button class="btn btn-success" onclick="PPDIUI.closeModal(); setTimeout(()=>PPDIPages.openAccountForm('${m.id}'),40)">+ Buat Akun &amp; WA</button>` : ""}
         <button class="btn btn-outline" onclick="PPDIApp.openVerifyModal('${S.esc(m.memberNumber)}')">Uji Verifikasi QR</button>
         <button class="btn btn-gold" onclick="PPDIPages.printKTA('${m.id}')">Cetak / Simpan PDF</button>
         <button class="btn btn-primary" onclick="PPDIUI.closeModal()">Tutup</button>`
