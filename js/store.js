@@ -484,15 +484,54 @@
   function generateQrToken() { return "KTA" + Math.random().toString(36).slice(2, 10).toUpperCase(); }
 
   const ROMAN_MONTH = ["","I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
-  function generateLetterNumber(type) {
-    const now = new Date();
-    const codeMap = { masuk: "SM", keluar: "SKL", edaran: "SE", undangan: "UND" };
-    const count = state.letters.filter((l) => l.type === type).length + 1;
-    return `${String(count).padStart(3, "0")}/${state.organization.code}/${codeMap[type] || "SRT"}/${ROMAN_MONTH[now.getMonth() + 1]}/${now.getFullYear()}`;
+  function todayISO() {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
   }
 
-  function generateTicketNumber() { return `ADV/CHB/${new Date().getFullYear()}/${String(state.complaints.length + 1).padStart(3, "0")}`; }
-  function generateTxCode() { return `TRX-CHB-${new Date().getFullYear()}-${String(state.transactions.length + 1).padStart(4, "0")}`; }
+  function maxSeqFrom(items, getter, regex) {
+    let max = 0;
+    (items || []).forEach((it) => {
+      const m = String(getter(it) || "").match(regex);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (!isNaN(n) && n > max) max = n;
+      }
+    });
+    return max + 1;
+  }
+
+  function generateLetterNumber(type) {
+    const now = new Date();
+    const yr = now.getFullYear();
+    const codeMap = { masuk: "SM", keluar: "SKL", edaran: "SE", undangan: "UND" };
+    const next = maxSeqFrom(
+      state.letters.filter((l) => l.type === type && String(l.number || "").endsWith(`/${yr}`)),
+      (l) => l.number,
+      /^(\d+)\//
+    );
+    return `${String(next).padStart(3, "0")}/${state.organization.code}/${codeMap[type] || "SRT"}/${ROMAN_MONTH[now.getMonth() + 1]}/${yr}`;
+  }
+
+  function generateTicketNumber() {
+    const yr = new Date().getFullYear();
+    const next = maxSeqFrom(
+      state.complaints.filter((c) => String(c.ticketNumber || "").includes(`/${yr}/`)),
+      (c) => c.ticketNumber,
+      /\/(\d+)$/
+    );
+    return `ADV/CHB/${yr}/${String(next).padStart(3, "0")}`;
+  }
+
+  function generateTxCode() {
+    const yr = new Date().getFullYear();
+    const next = maxSeqFrom(
+      state.transactions.filter((t) => String(t.code || "").includes(`-${yr}-`)),
+      (t) => t.code,
+      /-(\d+)$/
+    );
+    return `TRX-CHB-${yr}-${String(next).padStart(4, "0")}`;
+  }
 
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, (m) => ({
@@ -535,7 +574,8 @@
 
   function calculateAge(birthDateStr) {
     if (!birthDateStr) return null;
-    const dob = new Date(birthDateStr + "T00:00:00");
+    const clean = String(birthDateStr).slice(0, 10);
+    const dob = new Date(clean + "T00:00:00");
     if (isNaN(dob.getTime())) return null;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -552,7 +592,8 @@
 
   function calculateTenure(joinDateStr) {
     if (!joinDateStr) return null;
-    const start = new Date(joinDateStr + "T00:00:00");
+    const clean = String(joinDateStr).slice(0, 10);
+    const start = new Date(clean + "T00:00:00");
     if (isNaN(start.getTime())) return null;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -568,7 +609,8 @@
 
   function calculateRetirement60(birthDateStr) {
     if (!birthDateStr) return null;
-    const dob = new Date(birthDateStr + "T00:00:00");
+    const clean = String(birthDateStr).slice(0, 10);
+    const dob = new Date(clean + "T00:00:00");
     if (isNaN(dob.getTime())) return null;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -882,7 +924,7 @@
     can, getVisibleMembers, getVisibleComplaints,
     villageName, memberById, userById,
     logAudit, pushNotification, getMyNotifications, getUnreadCount, markAllNotifsRead, isNotifRead,
-    uid, generateMemberNumber, generateQrToken, generateLetterNumber, generateTicketNumber, generateTxCode,
+    uid, todayISO, generateMemberNumber, generateQrToken, generateLetterNumber, generateTicketNumber, generateTxCode,
     esc, formatRupiah, formatDate, formatDateTime, maskNik, initials, statusBadge,
     calculateAge, calculateTenure, calculateRetirement60,
     getAppBaseUrl, isLocalAppUrl, buildKtaUrl, buildEventCheckinUrl, copyText,

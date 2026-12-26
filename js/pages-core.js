@@ -44,33 +44,30 @@
           <div class="hero-banner-main">
             <div class="logo-seal logo-seal-hero"><img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" /></div>
             <div>
-              <div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--gold-400);text-transform:uppercase;margin-bottom:2px">Portal Mandiri Anggota PPDI</div>
-              <h2>Selamat Datang, ${S.esc(u.name)}</h2>
-              <p>${myMember ? `${S.esc(myMember.position)} • Desa ${S.esc(S.villageName(myMember.villageId))}${myAge ? ` • Umur ${S.esc(myAge.label)}` : ""}` : `Anggota ${S.esc(st.organization.name)} — akses profil, KTA QR, edaran, agenda, dan pengaduan pribadi.`}</p>
+              <div style="font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--gold-400);text-transform:uppercase;margin-bottom:2px">Portal Anggota PPDI</div>
+              <h2>${S.esc(u.name)}</h2>
+              <p>${myMember ? `${S.esc(myMember.position)} • Desa ${S.esc(S.villageName(myMember.villageId))}${myAge ? ` • ${S.esc(myAge.label)}` : ""}` : `Anggota ${S.esc(st.organization.name)}`}</p>
             </div>
           </div>
           <div class="hero-banner-actions">
-            ${myMember && myMember.status === "active" ? `<button class="btn btn-gold" onclick="PPDIPages.showKTA('${myMember.id}')">Lihat KTA Digital</button>` : ""}
-            <button class="btn btn-glass" onclick="PPDIApp.navigate('advokasi')">Ajukan Pengaduan</button>
+            ${myMember && myMember.status === "active" ? `<button class="btn btn-gold" onclick="PPDIPages.showKTA('${myMember.id}')">Lihat KTA QR</button>` : ""}
+            <button class="btn btn-glass" onclick="PPDIApp.navigate('advokasi')">Pengaduan</button>
           </div>
-        </div>
-        <div class="callout mb-16" style="font-size:12.4px">
-          <strong>Hak Akses Anggota (UU PDP No. 27/2022 &amp; AD/ART PPDI):</strong> Anda hanya dapat melihat profil, KTA, status iuran, dan pengaduan milik Anda sendiri, serta surat edaran/undangan, agenda, dan informasi publik organisasi.
         </div>
         <div class="grid-4 mb-16">
           <div class="stat-card gold">
             <div>
-              <div class="stat-label">Status Keanggotaan</div>
-              <div class="stat-value" style="font-size:18px">${myMember ? S.statusBadge(myMember.status) : "—"}</div>
+              <div class="stat-label">Status</div>
+              <div class="stat-value" style="font-size:17px">${myMember ? S.statusBadge(myMember.status) : "—"}</div>
               <div class="stat-meta mono">${myMember && myMember.memberNumber ? S.esc(myMember.memberNumber) : "Belum terbit"}</div>
             </div>
             <div class="stat-icon">${S.icon("card")}</div>
           </div>
           <div class="stat-card ${myRet && myRet.isNear ? "danger" : "success"}">
             <div>
-              <div class="stat-label">Masa Jabatan (60 Thn)</div>
-              <div class="stat-value" style="font-size:18px">${myRet ? S.esc(myRet.remainingLabel) : "—"}</div>
-              <div class="stat-meta">${myRet ? `Batas: ${S.esc(myRet.dateStr)}` : "Isi tanggal lahir"}</div>
+              <div class="stat-label">Sisa s.d. 60 Thn</div>
+              <div class="stat-value" style="font-size:17px">${myRet ? S.esc(myRet.remainingLabel) : "—"}</div>
+              <div class="stat-meta">${myRet ? S.esc(myRet.dateStr) : "Isi tgl lahir"}</div>
             </div>
             <div class="stat-icon">${S.icon("clock")}</div>
           </div>
@@ -78,40 +75,29 @@
             <div>
               <div class="stat-label">Pengaduan Saya</div>
               <div class="stat-value">${visComplaints.length}</div>
-              <div class="stat-meta">${openComplaints} sedang diproses</div>
+              <div class="stat-meta">${openComplaints} diproses</div>
             </div>
             <div class="stat-icon">${S.icon("shield")}</div>
           </div>
           <div class="stat-card success">
             <div>
-              <div class="stat-label">Agenda Mendatang</div>
+              <div class="stat-label">Agenda</div>
               <div class="stat-value">${upcomingEvents.length}</div>
-              <div class="stat-meta">${upcomingEvents[0] ? S.formatDate(upcomingEvents[0].date) : "Tidak ada jadwal"}</div>
+              <div class="stat-meta">${upcomingEvents[0] ? S.formatDate(upcomingEvents[0].date) : "Kosong"}</div>
             </div>
             <div class="stat-icon">${S.icon("calendar")}</div>
           </div>
         </div>
-        ${myMember && myMember.status === "active" ? `
-          <div class="card mb-16">
-            <div class="card-header">
-              <div><h3 class="card-title">KTA Digital QR Saya</h3><p class="card-subtitle">Tunjukkan QR Code untuk absensi kegiatan &amp; verifikasi keanggotaan resmi.</p></div>
-              <div class="flex gap-8 flex-wrap">
-                <button class="btn btn-outline btn-sm" data-url="${S.esc(myKtaUrl)}" onclick="PPDIStore.copyText(this.dataset.url, 'Link QR KTA disalin!')">Salin Link QR</button>
-                <button class="btn btn-primary btn-sm" onclick="PPDIPages.printKTA('${myMember.id}')">Cetak / Simpan PDF</button>
-              </div>
-            </div>
-            <div class="card-body">${S.renderKTACardPair(myMember)}</div>
-          </div>` : ""}
         <div class="grid-2 mb-16">
           <div class="card">
             <div class="card-header">
-              <div><h3 class="card-title">Surat Edaran &amp; Undangan Terbaru</h3><p class="card-subtitle">Surat resmi organisasi untuk seluruh anggota</p></div>
-              <button class="btn btn-ghost btn-sm" onclick="PPDIApp.navigate('surat')">Lihat Semua</button>
+              <h3 class="card-title">Edaran &amp; Undangan</h3>
+              <button class="btn btn-ghost btn-sm" onclick="PPDIApp.navigate('surat')">Semua</button>
             </div>
             <div class="card-body">
               ${myLetters.length ? myLetters.map((l) => `
                 <div class="flex justify-between items-center gap-8" style="padding:9px 0;border-bottom:1px solid var(--border)">
-                  <div>
+                  <div style="min-width:0">
                     <span class="badge ${l.type === "edaran" ? "badge-gold" : "badge-info"}">${l.type === "edaran" ? "Edaran" : "Undangan"}</span>
                     <strong style="display:block;margin-top:3px;font-size:13px">${S.esc(l.subject)}</strong>
                     <div class="text-muted mono" style="font-size:11px">${S.esc(l.number)} • ${S.formatDate(l.date)}</div>
@@ -121,17 +107,31 @@
             </div>
           </div>
           <div class="card">
-            <div class="card-header"><h3 class="card-title">Agenda Kegiatan Terdekat</h3><button class="btn btn-ghost btn-sm" onclick="PPDIApp.navigate('agenda')">Lihat Semua</button></div>
+            <div class="card-header"><h3 class="card-title">Agenda Terdekat</h3><button class="btn btn-ghost btn-sm" onclick="PPDIApp.navigate('agenda')">Semua</button></div>
             <div class="card-body">
               ${upcomingEvents.length ? upcomingEvents.map((e) => `
                 <div class="flex justify-between items-center gap-8" style="padding:9px 0;border-bottom:1px solid var(--border)">
-                  <div><strong>${S.esc(e.title)}</strong><div class="text-muted" style="font-size:12px">${S.formatDate(e.date)} • ${S.esc(e.time)} WIB • ${S.esc(e.location)}</div></div>
+                  <div><strong>${S.esc(e.title)}</strong><div class="text-muted" style="font-size:12px">${S.formatDate(e.date)} • ${S.esc(e.time)} WIB</div></div>
                   <button class="btn btn-gold-outline btn-xs" onclick="PPDIApp.navigate('agenda')">Detail</button>
                 </div>`).join("") : `<div class="empty-state" style="padding:18px">Tidak ada agenda mendatang.</div>`}
             </div>
           </div>
         </div>
-        ${renderAnnouncementCard(st.announcements.slice(0, 4))}`;
+        ${myMember && myMember.status === "active" ? `
+          <details class="card mb-16 form-details-card">
+            <summary class="card-header" style="cursor:pointer;list-style:none">
+              <div><h3 class="card-title">Tampilkan Kartu KTA Digital QR</h3><p class="card-subtitle">Ketuk untuk membuka kartu depan &amp; belakang</p></div>
+              <span class="btn btn-outline btn-xs">Buka / Tutup</span>
+            </summary>
+            <div class="card-body">
+              ${S.renderKTACardPair(myMember)}
+              <div class="flex gap-8 flex-wrap mt-12" style="justify-content:center">
+                <button class="btn btn-outline btn-sm" data-url="${S.esc(myKtaUrl)}" onclick="PPDIStore.copyText(this.dataset.url, 'Link QR KTA disalin!')">Salin Link QR</button>
+                <button class="btn btn-primary btn-sm" onclick="PPDIPages.printKTA('${myMember.id}')">Cetak / Simpan PDF</button>
+              </div>
+            </div>
+          </details>` : ""}
+        ${renderAnnouncementCard(st.announcements.slice(0, 3))}`;
       return;
     }
 
@@ -472,21 +472,11 @@
     };
 
     const stepperAndStats = `
-      <div class="stepper" aria-label="Alur registrasi anggota">
-        <div class="step-item"><span class="step-num">1</span><span>Input & Dokumen</span></div>
-        <span class="step-arrow">›</span>
-        <div class="step-item"><span class="step-num">2</span><span>Validasi Pengurus Desa</span></div>
-        <span class="step-arrow">›</span>
-        <div class="step-item"><span class="step-num gold">3</span><span>Verifikasi Sekretaris PK</span></div>
-        <span class="step-arrow">›</span>
-        <div class="step-item"><span class="step-num green">4</span><span>Aktif + KTA QR & Masa 60 Thn</span></div>
-      </div>
-
       <div class="grid-4 mb-16">
-        <div class="stat-card"><div><div class="stat-label">Total Terdaftar</div><div class="stat-value">${counts.total}</div></div><div class="stat-icon">${S.icon("users")}</div></div>
-        <div class="stat-card success"><div><div class="stat-label">Anggota Aktif (Ber-KTA)</div><div class="stat-value">${counts.active}</div></div><div class="stat-icon">${S.icon("check")}</div></div>
-        <div class="stat-card gold"><div><div class="stat-label">Menunggu Verifikasi PK</div><div class="stat-value">${counts.pending}</div></div><div class="stat-icon">${S.icon("clock")}</div></div>
-        <div class="stat-card danger"><div><div class="stat-label">Mendekati Usia 60 Thn</div><div class="stat-value">${counts.near60}</div><div class="stat-meta">≤ 2 tahun / purnatugas</div></div><div class="stat-icon">${S.icon("calendar")}</div></div>
+        <div class="stat-card"><div><div class="stat-label">Total</div><div class="stat-value">${counts.total}</div></div><div class="stat-icon">${S.icon("users")}</div></div>
+        <div class="stat-card success"><div><div class="stat-label">Aktif (KTA)</div><div class="stat-value">${counts.active}</div></div><div class="stat-icon">${S.icon("check")}</div></div>
+        <div class="stat-card gold"><div><div class="stat-label">Tunggu Verifikasi</div><div class="stat-value">${counts.pending}</div></div><div class="stat-icon">${S.icon("clock")}</div></div>
+        <div class="stat-card danger"><div><div class="stat-label">≥ 58 Thn</div><div class="stat-value">${counts.near60}</div></div><div class="stat-icon">${S.icon("calendar")}</div></div>
       </div>`;
 
     const viewSwitchHtml = (!isScopedDesa && !isSingleAnggota)
@@ -549,19 +539,62 @@
     const activeVillageIdx = activeVillageId ? st.villages.findIndex((v) => v.id === activeVillageId) : -1;
     const vColor = activeVillageIdx >= 0 ? C.VILLAGE_COLORS[activeVillageIdx % C.VILLAGE_COLORS.length] : null;
 
-    let list = activeVillageId ? allVis.filter((m) => m.villageId === activeVillageId) : allVis;
-    const villageBaseCount = list.length;
+    const getFilteredMembers = () => {
+      const fVil = (isScopedDesa ? u.villageId : (memberView === "desa" ? selectedVillageId : memberFilter.villageId));
+      let arr = fVil ? allVis.filter((m) => m.villageId === fVil) : allVis;
+      if (memberFilter.search) {
+        const q = memberFilter.search.toLowerCase();
+        arr = arr.filter((m) =>
+          m.fullName.toLowerCase().includes(q) ||
+          (m.memberNumber || "").toLowerCase().includes(q) ||
+          m.position.toLowerCase().includes(q) ||
+          S.villageName(m.villageId).toLowerCase().includes(q)
+        );
+      }
+      if (memberFilter.status) arr = arr.filter((m) => m.status === memberFilter.status);
+      return arr;
+    };
 
-    if (memberFilter.search) {
-      const q = memberFilter.search.toLowerCase();
-      list = list.filter((m) =>
-        m.fullName.toLowerCase().includes(q) ||
-        (m.memberNumber || "").toLowerCase().includes(q) ||
-        m.position.toLowerCase().includes(q) ||
-        S.villageName(m.villageId).toLowerCase().includes(q)
-      );
-    }
-    if (memberFilter.status) list = list.filter((m) => m.status === memberFilter.status);
+    const buildRowsHtml = (arr, baseLen) => arr.map((m) => {
+      const age = S.calculateAge(m.birthDate);
+      const ret = S.calculateRetirement60(m.birthDate);
+      const ten = S.calculateTenure(m.joinDate);
+      return `
+        <tr>
+          <td>
+            <div class="flex items-center gap-8">
+              <span class="avatar-circle">${m.photoDataUrl ? `<img src="${m.photoDataUrl}" alt=""/>` : S.esc(S.initials(m.fullName))}</span>
+              <div>
+                <strong>${S.esc(m.fullName)}</strong>
+                <div class="text-muted mono" style="font-size:11px">NIK: ${S.esc(S.maskNik(m.nik, memberFilter.unmaskNik))}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <strong>${S.esc(m.position)}</strong>
+            <div class="text-muted" style="font-size:11.5px">Desa ${S.esc(S.villageName(m.villageId))}${ten ? ` • Kerja ${S.esc(ten.label)}` : ""}</div>
+          </td>
+          <td>
+            ${age ? `<strong>${S.esc(age.label)}</strong><div class="text-muted" style="font-size:11px">${S.formatDate(m.birthDate)}</div>` : `<span class="text-muted">—</span>`}
+          </td>
+          <td>
+            ${ret ? `${ret.badgeHtml}<div class="text-muted" style="font-size:11px;margin-top:3px">${S.esc(ret.dateStr)}</div>` : `<span class="badge badge-muted">Isi Tgl Lahir</span>`}
+          </td>
+          <td class="mono" style="font-size:11.8px">${m.memberNumber ? S.esc(m.memberNumber) : `<span class="text-muted">Belum terbit</span>`}</td>
+          <td>${S.statusBadge(m.status)}</td>
+          <td>
+            <div class="actions-cell">
+              <button class="btn btn-outline btn-xs" onclick="PPDIPages.showMemberDetail('${m.id}')">Detail</button>
+              ${m.status === "active" ? `<button class="btn btn-gold-outline btn-xs" onclick="PPDIPages.showKTA('${m.id}')">KTA</button>` : ""}
+              ${S.can("anggota", "edit") && (u.role !== "pengurus_desa" || m.villageId === u.villageId) ? `<button class="btn btn-ghost btn-xs" onclick="PPDIPages.openMemberForm('${m.id}')">Edit</button>` : ""}
+            </div>
+          </td>
+        </tr>`;
+    }).join("") || `<tr><td colspan="7"><div class="empty-state"><strong>${baseLen === 0 ? (activeVillageObj ? `Belum ada data anggota di Desa ${S.esc(activeVillageObj.name)}.` : "Belum ada data anggota.") : "Tidak ada data anggota sesuai filter."}</strong>${baseLen === 0 ? 'Klik "+ Tambah Anggota" untuk mulai mendaftarkan.' : "Coba ubah kata kunci pencarian."}</div></td></tr>`;
+
+    const baseList = activeVillageId ? allVis.filter((m) => m.villageId === activeVillageId) : allVis;
+    const list = getFilteredMembers();
+    const villageBaseCount = baseList.length;
 
     el.innerHTML = `
       ${stepperAndStats}
@@ -630,55 +663,24 @@
                 <th>Aksi</th>
               </tr>
             </thead>
-            <tbody>
-              ${list.map((m) => {
-                const age = S.calculateAge(m.birthDate);
-                const ret = S.calculateRetirement60(m.birthDate);
-                const ten = S.calculateTenure(m.joinDate);
-                return `
-                <tr>
-                  <td>
-                    <div class="flex items-center gap-8">
-                      <span class="avatar-circle">${m.photoDataUrl ? `<img src="${m.photoDataUrl}" alt=""/>` : S.esc(S.initials(m.fullName))}</span>
-                      <div>
-                        <strong>${S.esc(m.fullName)}</strong>
-                        <div class="text-muted mono" style="font-size:11px">NIK: ${S.esc(S.maskNik(m.nik, memberFilter.unmaskNik))}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <strong>${S.esc(m.position)}</strong>
-                    <div class="text-muted" style="font-size:11.5px">Desa ${S.esc(S.villageName(m.villageId))}${ten ? ` • Kerja ${S.esc(ten.label)}` : ""}</div>
-                  </td>
-                  <td>
-                    ${age ? `<strong>${S.esc(age.label)}</strong><div class="text-muted" style="font-size:11px">${S.formatDate(m.birthDate)}</div>` : `<span class="text-muted">Belum diisi</span>`}
-                  </td>
-                  <td>
-                    ${ret ? `${ret.badgeHtml}<div class="text-muted" style="font-size:11px;margin-top:3px">Batas: ${S.esc(ret.dateStr)}</div>` : `<span class="badge badge-muted">Isi Tgl Lahir</span>`}
-                  </td>
-                  <td class="mono" style="font-size:11.8px">${m.memberNumber ? S.esc(m.memberNumber) : `<span class="text-muted">Belum terbit</span>`}</td>
-                  <td>${S.statusBadge(m.status)}</td>
-                  <td>
-                    <div class="actions-cell">
-                      <button class="btn btn-outline btn-xs" onclick="PPDIPages.showMemberDetail('${m.id}')">Detail</button>
-                      ${m.status === "active" ? `<button class="btn btn-gold-outline btn-xs" onclick="PPDIPages.showKTA('${m.id}')">KTA QR</button>` : ""}
-                      ${S.can("anggota", "edit") && (u.role !== "pengurus_desa" || m.villageId === u.villageId) ? `<button class="btn btn-ghost btn-xs" onclick="PPDIPages.openMemberForm('${m.id}')">Edit</button>` : ""}
-                    </div>
-                  </td>
-                </tr>`;
-              }).join("") || `<tr><td colspan="7"><div class="empty-state"><strong>${villageBaseCount === 0 ? (activeVillageObj ? `Belum ada data anggota di Desa ${S.esc(activeVillageObj.name)}.` : "Belum ada data anggota.") : "Tidak ada data anggota sesuai filter."}</strong>${villageBaseCount === 0 ? 'Klik tombol "+ Tambah Anggota" untuk mulai mendaftarkan perangkat desa.' : "Coba ubah kata kunci pencarian."}</div></td></tr>`}
+            <tbody id="mem-tbody">
+              ${buildRowsHtml(list, villageBaseCount)}
             </tbody>
           </table>
         </div>
       </div>
     `;
 
+    const updateRowsOnly = () => {
+      const tb = document.getElementById("mem-tbody");
+      if (tb) tb.innerHTML = buildRowsHtml(getFilteredMembers(), villageBaseCount);
+    };
     const sEl = document.getElementById("mem-search");
-    if (sEl) sEl.addEventListener("input", (e) => { memberFilter.search = e.target.value; renderAnggota(el); const x = document.getElementById("mem-search"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } });
+    if (sEl) sEl.addEventListener("input", (e) => { memberFilter.search = e.target.value; updateRowsOnly(); });
     const vEl = document.getElementById("mem-village");
-    if (vEl) vEl.addEventListener("change", (e) => { memberFilter.villageId = e.target.value; renderAnggota(el); });
+    if (vEl) vEl.addEventListener("change", (e) => { memberFilter.villageId = e.target.value; updateRowsOnly(); });
     const stEl = document.getElementById("mem-status");
-    if (stEl) stEl.addEventListener("change", (e) => { memberFilter.status = e.target.value; renderAnggota(el); });
+    if (stEl) stEl.addEventListener("change", (e) => { memberFilter.status = e.target.value; updateRowsOnly(); });
   }
 
   function resetMemberFilter() {
@@ -828,12 +830,12 @@
     const defaultVillage = m ? m.villageId : (u.role === "pengurus_desa" ? u.villageId : (preselectVillageId || selectedVillageId || st.villages[0].id));
 
     UI.openModal({
-      title: m ? `Edit Data Anggota — ${m.fullName}` : "Registrasi Anggota Perangkat Desa Baru",
+      title: m ? `Edit Anggota — ${m.fullName}` : "Tambah Anggota Baru",
       size: "lg",
       body: `
         <form id="member-form" class="form-grid">
           <div class="form-group">
-            <label class="form-label">Nama Lengkap & Gelar <span class="req">*</span></label>
+            <label class="form-label">Nama Lengkap &amp; Gelar <span class="req">*</span></label>
             <input name="fullName" class="form-control" required value="${S.esc(m ? m.fullName : "")}" placeholder="Contoh: Hendra Kusuma, S.IP" />
           </div>
           <div class="form-group">
@@ -843,80 +845,87 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">NIK (16 Digit — Dilindungi UU PDP) <span class="req">*</span></label>
-            <input name="nik" class="form-control mono" required maxlength="16" pattern="[0-9]{16}" value="${S.esc(m ? m.nik : "")}" placeholder="320728xxxxxxxxxx" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Jenis Kelamin</label>
-            <select name="gender" class="form-control">
-              <option value="L" ${m && m.gender === "L" ? "selected" : ""}>Laki-laki</option>
-              <option value="P" ${m && m.gender === "P" ? "selected" : ""}>Perempuan</option>
-            </select>
-          </div>
-          <div class="form-group">
             <label class="form-label">Jabatan Perangkat Desa <span class="req">*</span></label>
-            <input name="position" class="form-control" required value="${S.esc(m ? m.position : "")}" placeholder="Sekretaris Desa / Kaur / Kasi / Kadus" />
+            <input name="position" class="form-control" required value="${S.esc(m ? m.position : "")}" placeholder="Sekdes / Kaur / Kasi / Kadus" />
           </div>
           <div class="form-group">
-            <label class="form-label">Unsur Jabatan</label>
-            <select name="positionGroup" class="form-control">
-              <option value="sekretariat" ${m && m.positionGroup === "sekretariat" ? "selected" : ""}>Sekretariat Desa</option>
-              <option value="pelaksana_teknis" ${m && m.positionGroup === "pelaksana_teknis" ? "selected" : ""}>Pelaksana Teknis (Kasi)</option>
-              <option value="kewilayahan" ${m && m.positionGroup === "kewilayahan" ? "selected" : ""}>Kewilayahan (Kepala Dusun)</option>
-              <option value="staf" ${m && m.positionGroup === "staf" ? "selected" : ""}>Staf / Lainnya</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Tempat Lahir</label>
-            <input name="birthPlace" class="form-control" value="${S.esc(m ? m.birthPlace : "Ciamis")}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Tanggal Lahir (Untuk Umur &amp; Batas 60 Thn) <span class="req">*</span></label>
+            <label class="form-label">Tanggal Lahir (Umur &amp; Batas 60 Thn) <span class="req">*</span></label>
             <input id="mem-dob-input" name="birthDate" type="date" class="form-control" required value="${S.esc(m ? m.birthDate : "")}" />
             <div id="dob-tenure-preview" class="form-help"></div>
           </div>
           <div class="form-group">
-            <label class="form-label">Nomor SK Pengangkatan</label>
-            <input name="skNumber" class="form-control mono" value="${S.esc(m ? m.skNumber : "")}" placeholder="SK/141/XX/2026" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Tanggal Mulai Menjabat</label>
-            <input name="joinDate" type="date" class="form-control" value="${S.esc(m ? m.joinDate : "2026-01-01")}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">No. Telepon / WhatsApp</label>
+            <label class="form-label">No. WhatsApp / HP</label>
             <input name="phone" class="form-control" value="${S.esc(m ? m.phone : "")}" placeholder="0812xxxxxxxx" />
           </div>
           <div class="form-group">
-            <label class="form-label">Pendidikan Terakhir</label>
-            <select name="education" class="form-control">
-              ${["SMA","D3","S1","S2"].map((ed) => `<option ${m && m.education === ed ? "selected" : ""}>${ed}</option>`).join("")}
-            </select>
+            <label class="form-label">NIK (16 Digit — UU PDP)</label>
+            <input name="nik" class="form-control mono" maxlength="16" pattern="([0-9]{16})?" value="${S.esc(m ? m.nik : "")}" placeholder="320728xxxxxxxxxx" />
           </div>
+
+          <details class="form-details form-group span-2" ${m ? "" : ""}>
+            <summary>Data Tambahan (Opsional: SK, Foto, Alamat, Pendidikan)</summary>
+            <div class="form-grid mt-12">
+              <div class="form-group">
+                <label class="form-label">Jenis Kelamin</label>
+                <select name="gender" class="form-control">
+                  <option value="L" ${m && m.gender === "L" ? "selected" : ""}>Laki-laki</option>
+                  <option value="P" ${m && m.gender === "P" ? "selected" : ""}>Perempuan</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Unsur Jabatan</label>
+                <select name="positionGroup" class="form-control">
+                  <option value="sekretariat" ${m && m.positionGroup === "sekretariat" ? "selected" : ""}>Sekretariat Desa</option>
+                  <option value="pelaksana_teknis" ${m && m.positionGroup === "pelaksana_teknis" ? "selected" : ""}>Pelaksana Teknis (Kasi)</option>
+                  <option value="kewilayahan" ${m && m.positionGroup === "kewilayahan" ? "selected" : ""}>Kewilayahan (Kepala Dusun)</option>
+                  <option value="staf" ${!m || m.positionGroup === "staf" ? "selected" : ""}>Staf / Lainnya</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tempat Lahir</label>
+                <input name="birthPlace" class="form-control" value="${S.esc(m ? m.birthPlace : "Ciamis")}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Nomor SK Pengangkatan</label>
+                <input name="skNumber" class="form-control mono" value="${S.esc(m ? m.skNumber : "")}" placeholder="SK/141/XX/2026" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tanggal Mulai Menjabat</label>
+                <input name="joinDate" type="date" class="form-control" value="${S.esc(m ? m.joinDate : S.todayISO())}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Pendidikan Terakhir</label>
+                <select name="education" class="form-control">
+                  ${["SMA","D3","S1","S2"].map((ed) => `<option ${m && m.education === ed ? "selected" : ""}>${ed}</option>`).join("")}
+                </select>
+              </div>
+              <div class="form-group span-2">
+                <label class="form-label">Alamat Domisili</label>
+                <input name="address" class="form-control" value="${S.esc(m ? m.address : "")}" placeholder="Dusun / RT / RW" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Pas Foto (dikompres otomatis)</label>
+                <input id="mem-photo-file" type="file" accept="image/*" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Dokumen SK (PDF / Foto)</label>
+                <input id="mem-doc-file" type="file" accept=".pdf,image/*" class="form-control" />
+                <span class="form-help">Saat ini: ${S.esc(m ? (m.supportingDocName || "—") : "Belum diunggah")}</span>
+              </div>
+            </div>
+          </details>
+
           <div class="form-group span-2">
-            <label class="form-label">Alamat Domisili</label>
-            <input name="address" class="form-control" value="${S.esc(m ? m.address : "")}" placeholder="Dusun / RT / RW" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Upload Pas Foto (otomatis dikompres)</label>
-            <input id="mem-photo-file" type="file" accept="image/*" class="form-control" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Dokumen Pendukung (SK / Surat Tugas)</label>
-            <input id="mem-doc-file" type="file" accept=".pdf,image/*" class="form-control" />
-            <span class="form-help">Saat ini: ${S.esc(m ? (m.supportingDocName || "—") : "Belum diunggah")}</span>
-          </div>
-          <div class="form-group span-2">
-            <label class="flex items-center gap-8" style="font-size:12.5px;background:var(--navy-50);padding:10px;border-radius:8px">
+            <label class="flex items-center gap-8" style="font-size:12px;background:var(--navy-50);padding:9px 11px;border-radius:8px">
               <input name="pdpConsent" type="checkbox" ${!m || m.pdpConsentAt ? "checked" : ""} required />
-              <span>Anggota menyetujui pemrosesan data pribadi terbatas untuk keperluan administrasi internal PPDI PK Kec. Cihaurbeuti sesuai <strong>UU No. 27 Tahun 2022 (UU PDP)</strong>.</span>
+              <span>Persetujuan pemrosesan data internal PPDI sesuai <strong>UU PDP No. 27/2022</strong>.</span>
             </label>
           </div>
         </form>`,
       footer: `
         <button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button>
         ${!m ? `<button class="btn btn-primary" onclick="PPDIPages.saveMember(null, 'draft')">Simpan Draft</button>
-        <button class="btn btn-gold" onclick="PPDIPages.saveMember(null, 'submitted_desa')">Validasi Desa & Kirim ke PK</button>` : `<button class="btn btn-primary" onclick="PPDIPages.saveMember('${m.id}', null)">Simpan Perubahan</button>`}`,
+        <button class="btn btn-gold" onclick="PPDIPages.saveMember(null, 'submitted_desa')">Kirim ke PK</button>` : `<button class="btn btn-primary" onclick="PPDIPages.saveMember('${m.id}', null)">Simpan Perubahan</button>`}`,
       onOpen: () => {
         const dobEl = document.getElementById("mem-dob-input");
         const prev = document.getElementById("dob-tenure-preview");
@@ -952,18 +961,30 @@
         Object.assign(m, {
           fullName: fd.get("fullName").trim(),
           villageId,
-          nik: fd.get("nik").trim(),
-          gender: fd.get("gender"),
+          nik: (fd.get("nik") || "").trim(),
+          gender: fd.get("gender") || m.gender || "L",
           position: fd.get("position").trim(),
-          positionGroup: fd.get("positionGroup"),
-          birthPlace: fd.get("birthPlace").trim(),
+          positionGroup: fd.get("positionGroup") || m.positionGroup || "staf",
+          birthPlace: (fd.get("birthPlace") || "").trim(),
           birthDate: fd.get("birthDate"),
-          skNumber: fd.get("skNumber").trim(),
-          joinDate: fd.get("joinDate"),
-          phone: fd.get("phone").trim(),
-          education: fd.get("education"),
-          address: fd.get("address").trim(),
-          pdpConsentAt: new Date().toISOString()
+          skNumber: (fd.get("skNumber") || "").trim(),
+          joinDate: fd.get("joinDate") || m.joinDate || "",
+          phone: (fd.get("phone") || "").trim(),
+          education: fd.get("education") || m.education || "SMA",
+          address: (fd.get("address") || "").trim(),
+          pdpConsentAt: m.pdpConsentAt || new Date().toISOString()
+        });
+        if (m.status === "active") {
+          const retUpd = S.calculateRetirement60(m.birthDate);
+          if (retUpd) m.validUntil = retUpd.iso;
+        }
+        // Sinkronkan nama/jabatan/desa di tabel kepengurusan bila tertaut
+        st.boardMembers.forEach((bm) => {
+          if (bm.memberId === m.id) {
+            bm.memberName = m.fullName;
+            bm.memberPosition = m.position;
+            bm.villageName = S.villageName(m.villageId);
+          }
         });
         if (photoDataUrl) m.photoDataUrl = photoDataUrl;
         if (docName) m.supportingDocName = docName;
@@ -975,22 +996,22 @@
           villageId,
           memberNumber: null,
           qrToken: null,
-          fullName: fd.get("fullName").trim(),
-          gender: fd.get("gender"),
-          position: fd.get("position").trim(),
-          positionGroup: fd.get("positionGroup"),
-          joinDate: fd.get("joinDate"),
+          fullName: (fd.get("fullName") || "").trim(),
+          gender: fd.get("gender") || "L",
+          position: (fd.get("position") || "").trim(),
+          positionGroup: fd.get("positionGroup") || "staf",
+          joinDate: fd.get("joinDate") || S.todayISO(),
           validUntil: null,
           status: targetStatus || "draft",
           membershipStatus: "proses",
-          nik: fd.get("nik").trim(),
-          birthPlace: fd.get("birthPlace").trim(),
-          birthDate: fd.get("birthDate"),
-          education: fd.get("education"),
-          phone: fd.get("phone").trim(),
+          nik: (fd.get("nik") || "").trim(),
+          birthPlace: (fd.get("birthPlace") || "").trim(),
+          birthDate: fd.get("birthDate") || "",
+          education: fd.get("education") || "SMA",
+          phone: (fd.get("phone") || "").trim(),
           email: "",
-          address: fd.get("address").trim(),
-          skNumber: fd.get("skNumber").trim(),
+          address: (fd.get("address") || "").trim(),
+          skNumber: (fd.get("skNumber") || "").trim(),
           photoDataUrl: photoDataUrl || null,
           supportingDocName: docName || "SK_Belum_Diunggah.pdf",
           pdpConsentAt: new Date().toISOString(),
@@ -1208,7 +1229,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Tanggal SK / Mulai</label>
-            <input name="startDate" type="date" class="form-control" value="${new Date().toISOString().slice(0, 10)}" />
+            <input name="startDate" type="date" class="form-control" value="${S.todayISO()}" />
           </div>
         </form>`,
       footer: `<button class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button><button class="btn btn-primary" onclick="PPDIPages.saveBoardMember()">Simpan Pengurus</button>`
@@ -1253,7 +1274,7 @@
     const note = prompt("Masukkan alasan mutasi / pergantian antar waktu:", "Mutasi jabatan internal periode berjalan");
     if (note === null) return;
     b.status = "mutasi";
-    b.endDate = new Date().toISOString().slice(0, 10);
+    b.endDate = S.todayISO();
     b.note = note.trim();
     const m = S.memberById(b.memberId);
     S.logAudit("MUTATE", "board_members", `Mutasi pengurus ${m ? m.fullName : ""} (${b.position}): ${b.note}`);

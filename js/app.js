@@ -120,7 +120,7 @@
             </form>
 
             <div class="auth-help-note">
-              Bisa masuk dengan <strong>Username</strong>, <strong>Email</strong>, atau <strong>No. HP/WA</strong> terdaftar. Belum punya akun atau lupa sandi? Hubungi Super Admin PK.
+              Masuk dengan <strong>Username</strong>, <strong>Email</strong>, atau <strong>No. HP</strong>. Lupa sandi? Hubungi Admin PK.
             </div>
 
             <div class="auth-links">
@@ -627,8 +627,11 @@
 
     const results = [];
     S.getVisibleMembers().filter((m) =>
-      m.fullName.toLowerCase().includes(term) || (m.memberNumber || "").toLowerCase().includes(term)
-    ).slice(0, 4).forEach((m) => results.push({
+      m.fullName.toLowerCase().includes(term) ||
+      (m.memberNumber || "").toLowerCase().includes(term) ||
+      (m.position || "").toLowerCase().includes(term) ||
+      S.villageName(m.villageId).toLowerCase().includes(term)
+    ).slice(0, 5).forEach((m) => results.push({
       title: m.fullName, sub: `Anggota • Desa ${S.villageName(m.villageId)} • ${m.position}`,
       action: () => { navigate("anggota"); P.showMemberDetail(m.id); }
     }));
@@ -698,7 +701,36 @@
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; });
   window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; UI.toast("Aplikasi berhasil terpasang.", "success"); });
 
+  function renderSyncPill(st) {
+    const pill = document.getElementById("sync-status-pill");
+    if (!pill || !st) return;
+    pill.className = `sync-pill ${st.state || "idle"}`;
+    const txt = pill.querySelector(".sync-text");
+    if (txt) txt.textContent = st.message || "Sinkron";
+    pill.title = `Status Cloud: ${st.message || "Siap"} (ketuk untuk sinkron ulang)`;
+  }
+
+  async function retrySync() {
+    if (!global.PPDICloud || !global.PPDICloud.getSession()) return;
+    await global.PPDICloud.flushSync(S);
+    const r = await global.PPDICloud.pullAll(S, { force: true });
+    if (r && r.ok) {
+      UI.toast("Data sudah sinkron dengan server cloud.", "success");
+      if (document.getElementById("modal-root").classList.contains("hidden")) rerender();
+    } else if (r && r.offline) {
+      UI.toast("Sedang offline — perubahan disimpan lokal sementara.", "warn");
+    }
+  }
+
   function init() {
+    if (global.PPDICloud && global.PPDICloud.onSyncStatus) {
+      global.PPDICloud.onSyncStatus(renderSyncPill);
+    }
+    window.addEventListener("pagehide", () => {
+      if (global.PPDICloud && global.PPDICloud.flushSync && global.PPDICloud.getSession()) {
+        global.PPDICloud.flushSync(S);
+      }
+    });
     document.getElementById("menu-toggle-btn").addEventListener("click", openMobileSidebar);
     document.getElementById("sidebar-close-btn").addEventListener("click", closeMobileSidebar);
     document.getElementById("sidebar-backdrop").addEventListener("click", closeMobileSidebar);
@@ -791,7 +823,7 @@
   }
 
   global.PPDIApp = {
-    init, logout, navigate, rerender, hardRefresh,
+    init, logout, navigate, rerender, hardRefresh, retrySync,
     markRead, openNotif, openVerifyModal, runVerifyKTA, handleIncomingDeepLink,
     openOwnProfileModal, saveOwnProfile, triggerInstall,
     getTheme, getDimLevel, setTheme, setDimLevel, applyThemeUI

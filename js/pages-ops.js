@@ -10,7 +10,10 @@
 
   let letterTab = "all";
   let agendaView = "list";
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth(); // 0-11
   let complaintFilter = "";
+  const MONTH_NAMES_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
   // --------------------------------------------------------------------------
   // 4. ADMINISTRASI & PERSURATAN
@@ -178,7 +181,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Tanggal Surat</label>
-            <input name="date" type="date" class="form-control" value="${new Date().toISOString().slice(0, 10)}" />
+            <input name="date" type="date" class="form-control" value="${S.todayISO()}" />
           </div>
           <div class="form-group">
             <label class="form-label">Prioritas</label>
@@ -256,7 +259,7 @@
       docNumber: fd.get("docNumber").trim() || "ARS-" + Date.now().toString().slice(-4),
       size: sizeKB,
       visibility: fd.get("visibility"),
-      uploadedAt: new Date().toISOString().slice(0, 10)
+      uploadedAt: S.todayISO()
     });
     S.logAudit("UPLOAD_DOC", "documents", `Mengarsipkan dokumen ${fd.get("title")}.`);
     S.saveState();
@@ -279,12 +282,12 @@
           <div><h3 class="card-title">Agenda, Kegiatan & Absensi QR</h3><p class="card-subtitle">Kalender organisasi, rapat, musyawarah, pelatihan, notulen, dan dokumentasi</p></div>
           <div class="flex gap-8 flex-wrap">
             <button class="btn ${agendaView === "list" ? "btn-primary" : "btn-outline"} btn-sm" onclick="PPDIPages.setAgendaView('list')">Daftar</button>
-            <button class="btn ${agendaView === "calendar" ? "btn-primary" : "btn-outline"} btn-sm" onclick="PPDIPages.setAgendaView('calendar')">Kalender Des 2026</button>
+            <button class="btn ${agendaView === "calendar" ? "btn-primary" : "btn-outline"} btn-sm" onclick="PPDIPages.setAgendaView('calendar')">Kalender</button>
             ${S.can("agenda", "manage") ? `<button class="btn btn-gold btn-sm" onclick="PPDIPages.openEventForm()">+ Buat Agenda</button>` : ""}
           </div>
         </div>
         <div class="card-body">
-          ${agendaView === "calendar" ? renderCalendarDec2026(events) : (events.length ? `
+          ${agendaView === "calendar" ? renderCalendar(events) : (events.length ? `
             <div class="grid-2">
               ${events.map((ev) => {
                 const attCount = st.attendance.filter((a) => a.eventId === ev.id).length;
@@ -314,15 +317,33 @@
     `;
   }
 
-  function renderCalendarDec2026(events) {
-    // 1 Desember 2026 = Selasa (index 1 dengan Senin=0)
+  function shiftCalendarMonth(delta) {
+    calMonth += delta;
+    if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+    if (calMonth > 11) { calMonth = 0; calYear += 1; }
+    PPDIApp.rerender();
+  }
+
+  function renderCalendar(events) {
     const days = ["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
-    let html = `<div class="calendar-grid">${days.map((d) => `<div class="cal-head">${d}</div>`).join("")}`;
-    html += `<div class="cal-cell empty"></div>`; // Senin kosong
-    for (let d = 1; d <= 31; d++) {
-      const dateStr = `2026-12-${String(d).padStart(2, "0")}`;
+    const first = new Date(calYear, calMonth, 1);
+    const startOffset = (first.getDay() + 6) % 7; // Senin=0 .. Minggu=6
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const todayStr = S.todayISO();
+    const ym = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
+
+    let html = `
+      <div class="flex justify-between items-center mb-12">
+        <button type="button" class="btn btn-outline btn-xs" onclick="PPDIPages.shiftCalendarMonth(-1)">‹ Bulan Lalu</button>
+        <strong style="font-size:14px;color:var(--navy-900)">${MONTH_NAMES_ID[calMonth]} ${calYear}</strong>
+        <button type="button" class="btn btn-outline btn-xs" onclick="PPDIPages.shiftCalendarMonth(1)">Bulan Berikut ›</button>
+      </div>
+      <div class="calendar-grid">${days.map((d) => `<div class="cal-head">${d}</div>`).join("")}`;
+    for (let i = 0; i < startOffset; i++) html += `<div class="cal-cell empty"></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${ym}-${String(d).padStart(2, "0")}`;
       const dayEvents = events.filter((e) => e.date === dateStr);
-      html += `<div class="cal-cell ${d === 23 ? "today" : ""}">
+      html += `<div class="cal-cell ${dateStr === todayStr ? "today" : ""}">
         <span class="cal-day">${d}</span>
         ${dayEvents.map((e) => `<button class="cal-event-dot" title="${S.esc(e.title)}" onclick="PPDIPages.showEventDetail('${e.id}')">${S.esc(e.title)}</button>`).join("")}
       </div>`;
@@ -451,7 +472,7 @@
         <form id="event-form" class="form-grid">
           <div class="form-group span-2"><label class="form-label">Nama Kegiatan <span class="req">*</span></label><input name="title" class="form-control" required placeholder="Rapat Koordinasi Triwulan I 2027" /></div>
           <div class="form-group"><label class="form-label">Kategori</label><select name="category" class="form-control"><option value="rapat">Rapat</option><option value="musyawarah">Musyawarah</option><option value="pelatihan">Pelatihan</option><option value="webinar">Webinar</option><option value="sosial">Sosial</option><option value="koordinasi">Koordinasi</option></select></div>
-          <div class="form-group"><label class="form-label">Tanggal <span class="req">*</span></label><input name="date" type="date" class="form-control" required value="2026-12-28" /></div>
+          <div class="form-group"><label class="form-label">Tanggal <span class="req">*</span></label><input name="date" type="date" class="form-control" required value="${S.todayISO()}" /></div>
           <div class="form-group"><label class="form-label">Jam Mulai</label><input name="time" type="time" class="form-control" value="09:00" /></div>
           <div class="form-group"><label class="form-label">Jam Selesai</label><input name="endTime" type="time" class="form-control" value="12:00" /></div>
           <div class="form-group span-2"><label class="form-label">Lokasi / Tautan <span class="req">*</span></label><input name="location" class="form-control" required placeholder="Aula Sekretariat / Zoom" /></div>
@@ -501,17 +522,6 @@
     };
 
     el.innerHTML = `
-      <div class="stepper" aria-label="Alur advokasi dan pengaduan">
-        <div class="step-item"><span class="step-num">1</span><span>Tiket Dibuat</span></div>
-        <span class="step-arrow">›</span>
-        <div class="step-item"><span class="step-num">2</span><span>Verifikasi & Klasifikasi</span></div>
-        <span class="step-arrow">›</span>
-        <div class="step-item"><span class="step-num gold">3</span><span>Ditugaskan Tim Advokasi</span></div>
-        <span class="step-arrow">›</span>
-        <div class="step-item"><span class="step-num gold">4</span><span>Konsultasi & Tindak Lanjut</span></div>
-        <span class="step-arrow">›</span>
-        <div class="step-item"><span class="step-num green">5</span><span>Selesai / Ditutup</span></div>
-      </div>
       <div class="grid-4 mb-16">
         <div class="stat-card"><div><div class="stat-label">Total Tiket</div><div class="stat-value">${S.getVisibleComplaints().length}</div></div><div class="stat-icon">${S.icon("ticket")}</div></div>
         <div class="stat-card danger"><div><div class="stat-label">Tiket Baru</div><div class="stat-value">${S.getVisibleComplaints().filter((c) => c.status === "open").length}</div></div><div class="stat-icon">${S.icon("inbox")}</div></div>
@@ -723,7 +733,7 @@
 
   global.PPDIPages = Object.assign(global.PPDIPages || {}, {
     renderSurat, setLetterTab, previewLetter, printLetter, approveLetter, openLetterForm, saveLetter, openDocForm, saveDoc,
-    renderAgenda, setAgendaView, openAbsensiQR, recordAttendance, showEventDetail, saveEventNotes, openEventForm, saveEvent,
+    renderAgenda, setAgendaView, shiftCalendarMonth, openAbsensiQR, recordAttendance, showEventDetail, saveEventNotes, openEventForm, saveEvent,
     renderAdvokasi, openComplaintForm, saveComplaint, showComplaintDetail, updateComplaint
   });
 })(window);

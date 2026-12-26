@@ -31,6 +31,17 @@
   let syncInFlight = false;
   let pendingResync = false;
   let lastPullAt = 0;
+  let syncStatus = { state: "idle", message: "Siap" };
+  let statusListener = null;
+
+  function setSyncStatus(state, message) {
+    syncStatus = { state, message: message || "" };
+    if (typeof statusListener === "function") {
+      try { statusListener(syncStatus); } catch (e) { /* abaikan */ }
+    }
+  }
+  function onSyncStatus(fn) { statusListener = fn; if (typeof fn === "function") fn(syncStatus); }
+  function getSyncStatus() { return syncStatus; }
 
   function getConfig() {
     try {
@@ -419,17 +430,25 @@
       lastSnapshot = buildSnapshot(st, meUser.id);
       hasInitialPull = true;
       lastPullAt = Date.now();
+      setSyncStatus("saved", "Sinkron");
       store.saveLocalOnly();
       return { ok: true, user: meUser };
     } catch (e) {
+      setSyncStatus("offline", "Offline");
       return { ok: false, offline: true, message: "Mode offline: menampilkan data terakhir di perangkat." };
     }
   }
 
   function scheduleSync(store) {
     if (!hasInitialPull || !getSession()) return;
+    setSyncStatus("saving", "Menyimpan...");
     if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => { syncDirty(store); }, 550);
+    syncTimer = setTimeout(() => { syncDirty(store); }, 320);
+  }
+
+  function flushSync(store) {
+    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+    return syncDirty(store);
   }
 
   async function syncDirty(store) {
@@ -444,6 +463,8 @@
     const uid = s.user.id;
     const st = store.getState();
     const current = buildSnapshot(st, uid);
+    let anyError = false;
+    let savedAny = false;
 
     try {
       const hUpsert = headers(s.access_token, { "Prefer": "resolution=merge-duplicates,return=minimal" });
@@ -452,25 +473,28 @@
 
       // 1. Settings & Organization (hanya super_admin)
       if (role === "super_admin" && (current.settings !== lastSnapshot.settings || current.org !== lastSnapshot.org)) {
-        tasks.push(fetch(`${c.url}/rest/v1/app_settings?id=eq.1`, {
-          method: "PATCH",
-          headers: headers(s.access_token, { "Prefer": "return=minimal" }),
-          body: JSON.stringify({
-            org_code: st.organization.code || "PPDI-PK-CHB",
-            org_name: st.organization.name || "PPDI PK Kecamatan Cihaurbeuti",
-            regency: st.organization.regency || "Kabupaten Ciamis",
-            province: st.organization.province || "Jawa Barat",
-            address: st.organization.address || "",
-            email: st.organization.email || "",
-            phone: st.organization.phone || "",
-            dues_amount: Number(st.organization.duesAmount) || 0,
-            chairperson: st.organization.chairperson || "",
-            secretary: st.organization.secretary || "",
-            app_base_url: st.settings.appBaseUrl || "",
-            mask_nik: Boolean(st.settings.maskNikByDefault),
-            require_pdp: st.settings.requirePdpConsent !== false
+        tasks.push({
+          label: "pengaturan",
+          promise: fetch(`${c.url}/rest/v1/app_settings?id=eq.1`, {
+            method: "PATCH",
+            headers: headers(s.access_token, { "Prefer": "return=minimal" }),
+            body: JSON.stringify({
+              org_code: st.organization.code || "PPDI-PK-CHB",
+              org_name: st.organization.name || "PPDI PK Kecamatan Cihaurbeuti",
+              regency: st.organization.regency || "Kabupaten Ciamis",
+              province: st.organization.province || "Jawa Barat",
+              address: st.organization.address || "",
+              email: st.organization.email || "",
+              phone: st.organization.phone || "",
+              dues_amount: Number(st.organization.duesAmount) || 0,
+              chairperson: st.organization.chairperson || "",
+              secretary: st.organization.secretary || "",
+              app_base_url: st.settings.appBaseUrl || "",
+              mask_nik: Boolean(st.settings.maskNikByDefault),
+              require_pdp: st.settings.requirePdpConsent !== false
+            })
           })
-        }));
+        });
       }
 
       // 2. Members diff
@@ -479,14 +503,20 @@
         if (lastSnapshot.members.get(id) !== jsonStr) upsertMembers.push(JSON.parse(jsonStr));
       });
       if (upsertMembers.length) {
-        tasks.push(fetch(`${c.url}/rest/v1/members?on_conflict=id`, {
-          method: "POST", headers: hUpsert, body: JSON.stringify(upsertMembers)
-        }));
+        tasks.push({
+          label: "anggota",
+          promise: fetch(`${c.url}/rest/v1/members?on_conflict=id`, {
+            method: "POST", headers: hUpsert, body: JSON.stringify(upsertMembers)
+          })
+        });
       }
       if (role === "super_admin") {
         lastSnapshot.members.forEach((_v, id) => {
           if (!current.members.has(id)) {
-            tasks.push(fetch(`${c.url}/rest/v1/members?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: hDel }));
+            tasks.push({
+              label: "hapus anggota",
+              promise: fetch(`${c.url}/rest/v1/members?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: hDel })
+            });
           }
         });
       }
@@ -496,41 +526,57 @@
       current.records.forEach((jsonStr, id) => {
         if (lastSnapshot.records.get(id) !== jsonStr) {
           const row = JSON.parse(jsonStr);
-          // Hanya kirim auditLog baru (jangan update log lama)
           if (row.collection === "auditLogs" && lastSnapshot.records.has(id)) return;
           upsertRecs.push(row);
         }
       });
       if (upsertRecs.length) {
-        tasks.push(fetch(`${c.url}/rest/v1/org_records?on_conflict=id`, {
-          method: "POST", headers: hUpsert, body: JSON.stringify(upsertRecs)
-        }));
+        tasks.push({
+          label: "data organisasi",
+          promise: fetch(`${c.url}/rest/v1/org_records?on_conflict=id`, {
+            method: "POST", headers: hUpsert, body: JSON.stringify(upsertRecs)
+          })
+        });
       }
       if (role === "super_admin") {
         lastSnapshot.records.forEach((oldJson, id) => {
           if (!current.records.has(id)) {
             const oldRow = JSON.parse(oldJson);
             if (oldRow.collection === "auditLogs") return;
-            tasks.push(fetch(`${c.url}/rest/v1/org_records?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: hDel }));
+            tasks.push({
+              label: "hapus data",
+              promise: fetch(`${c.url}/rest/v1/org_records?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: hDel })
+            });
           }
         });
       }
 
       if (tasks.length) {
-        const results = await Promise.all(tasks);
-        const failed = results.find((r) => !r.ok);
-        if (failed && global.PPDIUI) {
+        savedAny = true;
+        setSyncStatus("saving", "Menyimpan...");
+        const results = await Promise.all(tasks.map((t) => t.promise));
+        const failedIdx = results.findIndex((r) => !r.ok);
+        if (failedIdx >= 0) {
+          anyError = true;
+          const failed = results[failedIdx];
           const errTxt = await failed.text().catch(() => "");
           if (failed.status === 403) {
-            global.PPDIUI.toast("Perubahan dibatasi hak akses akun (RBAC) di server.", "warn");
+            setSyncStatus("error", "Dibatasi RBAC");
+            if (global.PPDIUI) global.PPDIUI.toast("Perubahan dibatasi hak akses akun (RBAC) di server.", "warn");
           } else {
-            global.PPDIUI.toast(`Sinkronisasi sebagian gagal (HTTP ${failed.status}). ${errTxt.slice(0, 80)}`, "error");
+            setSyncStatus("error", `Gagal (${failed.status})`);
+            if (global.PPDIUI) global.PPDIUI.toast(`Gagal menyimpan ${tasks[failedIdx].label} (HTTP ${failed.status}). ${errTxt.slice(0, 80)}`, "error");
           }
         }
       }
-      lastSnapshot = current;
+
+      // Hanya perbarui snapshot bila SEMUA permintaan berhasil agar perubahan gagal tetap dicoba ulang
+      if (!anyError) {
+        lastSnapshot = current;
+        setSyncStatus("saved", savedAny ? "Tersimpan" : "Sinkron");
+      }
     } catch (e) {
-      // Offline sementara — perubahan tetap tersimpan lokal dan akan dicoba ulang
+      setSyncStatus("offline", "Offline (tersimpan di perangkat)");
     } finally {
       syncInFlight = false;
       if (pendingResync) {
@@ -568,7 +614,7 @@
     getConfig, saveConfig, isConfigured, getSession, ensureValidSession,
     testConnection, loginWithPassword, signIn, signOut,
     fetchMe, listProfiles, createProfile, bulkCreateMemberAccounts, updateSelf, resetPassword, toggleActive, deleteProfile,
-    verifyKtaPublic, pullAll, scheduleSync, syncDirty,
+    verifyKtaPublic, pullAll, scheduleSync, flushSync, syncDirty, onSyncStatus, getSyncStatus,
     pushLocalMembers, pullMembersToLocal
   };
 })(window);

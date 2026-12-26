@@ -11,6 +11,19 @@
 
   let financeTab = "kas";
   let settingsTab = "profil";
+  let infoSubTab = "desa";
+  const SHORT_MONTHS = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+
+  function getLast5Months() {
+    const now = new Date();
+    const out = [];
+    for (let i = 4; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      out.push({ ym, label: SHORT_MONTHS[d.getMonth()], fullLabel: `${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}` });
+    }
+    return out;
+  }
 
   // --------------------------------------------------------------------------
   // 7. KEUANGAN ORGANISASI & IURAN
@@ -23,40 +36,45 @@
       u.role === "anggota" ? d.memberId === u.memberId :
       u.role === "pengurus_desa" ? d.villageId === u.villageId : true
     );
-    const lunasCount = visDues.filter((d) => d.status === "lunas").length;
-    const txAsc = [...st.transactions].sort((a, b) => b.date.localeCompare(a.date));
+    const now = new Date();
+    const curMonth = now.getMonth() + 1;
+    const curYear = now.getFullYear();
+    const curMonthLabel = `${SHORT_MONTHS[now.getMonth()]} ${curYear}`;
+    const curDues = visDues.filter((d) => Number(d.month) === curMonth && Number(d.year) === curYear);
+    const lunasCount = curDues.filter((d) => d.status === "lunas").length;
+    const txAsc = [...st.transactions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-    // Ringkasan bulanan Agustus–Desember 2026
-    const months = [["08","Agu"],["09","Sep"],["10","Okt"],["11","Nov"],["12","Des"]];
-    const incSeries = months.map(([mm]) => st.transactions.filter((t) => t.type === "pemasukan" && t.date.startsWith(`2026-${mm}`)).reduce((s, t) => s + Number(t.amount), 0));
-    const expSeries = months.map(([mm]) => st.transactions.filter((t) => t.type === "pengeluaran" && t.date.startsWith(`2026-${mm}`)).reduce((s, t) => s + Number(t.amount), 0));
+    // Ringkasan dinamis 5 bulan terakhir
+    const months = getLast5Months();
+    const incSeries = months.map((m) => st.transactions.filter((t) => t.type === "pemasukan" && (t.date || "").startsWith(m.ym)).reduce((s, t) => s + (Number(t.amount) || 0), 0));
+    const expSeries = months.map((m) => st.transactions.filter((t) => t.type === "pengeluaran" && (t.date || "").startsWith(m.ym)).reduce((s, t) => s + (Number(t.amount) || 0), 0));
 
     el.innerHTML = `
       <div class="grid-4 mb-16">
-        <div class="stat-card success"><div><div class="stat-label">Saldo Kas Saat Ini</div><div class="stat-value" style="font-size:21px">${S.formatRupiah(fin.balance)}</div><div class="stat-meta">Transparan & dapat diaudit</div></div><div class="stat-icon">${S.icon("wallet")}</div></div>
-        <div class="stat-card"><div><div class="stat-label">Total Penerimaan</div><div class="stat-value" style="font-size:21px">${S.formatRupiah(fin.income)}</div><div class="stat-meta">Iuran, donasi & saldo awal</div></div><div class="stat-icon">${S.icon("trendUp")}</div></div>
-        <div class="stat-card danger"><div><div class="stat-label">Total Pengeluaran</div><div class="stat-value" style="font-size:21px">${S.formatRupiah(fin.expense)}</div><div class="stat-meta">Operasional, kegiatan & advokasi</div></div><div class="stat-icon">${S.icon("trendDown")}</div></div>
-        <div class="stat-card gold"><div><div class="stat-label">Iuran Des 2026 Lunas</div><div class="stat-value">${lunasCount}/${visDues.length}</div><div class="stat-meta">${S.formatRupiah(st.organization.duesAmount)} / anggota</div></div><div class="stat-icon">${S.icon("card")}</div></div>
+        <div class="stat-card success"><div><div class="stat-label">Saldo Kas Saat Ini</div><div class="stat-value" style="font-size:21px">${S.formatRupiah(fin.balance)}</div><div class="stat-meta">Transparan &amp; dapat diaudit</div></div><div class="stat-icon">${S.icon("wallet")}</div></div>
+        <div class="stat-card"><div><div class="stat-label">Total Penerimaan</div><div class="stat-value" style="font-size:21px">${S.formatRupiah(fin.income)}</div><div class="stat-meta">Iuran, donasi &amp; saldo awal</div></div><div class="stat-icon">${S.icon("trendUp")}</div></div>
+        <div class="stat-card danger"><div><div class="stat-label">Total Pengeluaran</div><div class="stat-value" style="font-size:21px">${S.formatRupiah(fin.expense)}</div><div class="stat-meta">Operasional &amp; kegiatan</div></div><div class="stat-icon">${S.icon("trendDown")}</div></div>
+        <div class="stat-card gold"><div><div class="stat-label">Iuran ${curMonthLabel}</div><div class="stat-value">${lunasCount}/${curDues.length}</div><div class="stat-meta">${S.formatRupiah(st.organization.duesAmount)} / anggota</div></div><div class="stat-icon">${S.icon("card")}</div></div>
       </div>
 
       <div class="card mb-16">
         <div class="card-header">
-          <div><h3 class="card-title">Grafik Penerimaan & Pengeluaran Bulanan (2026)</h3><p class="card-subtitle">Ringkasan arus kas PPDI PK Kecamatan Cihaurbeuti</p></div>
+          <div><h3 class="card-title">Arus Kas 5 Bulan Terakhir</h3><p class="card-subtitle">Penerimaan &amp; pengeluaran PPDI PK Kecamatan Cihaurbeuti</p></div>
           <div class="flex gap-8 flex-wrap">
             ${S.can("keuangan", "manage") ? `<button class="btn btn-primary btn-sm" onclick="PPDIPages.openTxForm()">+ Catat Transaksi</button>` : ""}
-            ${S.can("laporan", "export") ? `<button class="btn btn-outline btn-sm" onclick="PPDIPages.exportFinanceCSV()">Export Excel/CSV</button>` : ""}
-            <button class="btn btn-gold-outline btn-sm" onclick="PPDIPages.printFinanceReport()">Cetak Laporan PDF</button>
+            ${S.can("laporan", "export") ? `<button class="btn btn-outline btn-sm" onclick="PPDIPages.exportFinanceCSV()">Export CSV</button>` : ""}
+            <button class="btn btn-gold-outline btn-sm" onclick="PPDIPages.printFinanceReport()">Cetak PDF</button>
           </div>
         </div>
-        <div class="card-body">${C.renderDualBarChart(months.map((m) => m[1]), incSeries, expSeries)}</div>
+        <div class="card-body">${C.renderDualBarChart(months.map((m) => m.label), incSeries, expSeries)}</div>
       </div>
 
       <div class="card">
         <div class="card-body">
           <div class="tabs">
-            <button class="tab-btn ${financeTab === "kas" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('kas')">Buku Kas & Transaksi</button>
-            <button class="tab-btn ${financeTab === "iuran" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('iuran')">${u.role === "anggota" ? "Status Iuran Saya" : "Iuran Anggota (Des 2026)"}</button>
-            <button class="tab-btn ${financeTab === "laporan" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('laporan')">Laporan Bulanan / Tahunan</button>
+            <button class="tab-btn ${financeTab === "kas" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('kas')">Buku Kas</button>
+            <button class="tab-btn ${financeTab === "iuran" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('iuran')">${u.role === "anggota" ? "Iuran Saya" : `Iuran (${curMonthLabel})`}</button>
+            <button class="tab-btn ${financeTab === "laporan" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('laporan')">Rekap Bulanan</button>
           </div>
 
           ${financeTab === "kas" ? `
@@ -99,10 +117,10 @@
               <table class="data-table">
                 <thead><tr><th>Periode</th><th class="text-right">Pemasukan</th><th class="text-right">Pengeluaran</th><th class="text-right">Surplus / Defisit</th></tr></thead>
                 <tbody>
-                  ${months.map(([mm, lbl], idx) => {
+                  ${months.map((mObj, idx) => {
                     const diff = incSeries[idx] - expSeries[idx];
                     return `<tr>
-                      <td><strong>${lbl} 2026</strong></td>
+                      <td><strong>${mObj.fullLabel}</strong></td>
                       <td class="text-right text-success">${S.formatRupiah(incSeries[idx])}</td>
                       <td class="text-right text-danger">${S.formatRupiah(expSeries[idx])}</td>
                       <td class="text-right fw-700">${S.formatRupiah(diff)}</td>
@@ -130,7 +148,7 @@
       body: `
         <form id="tx-form" class="form-grid">
           <div class="form-group"><label class="form-label">Jenis Transaksi</label><select name="type" class="form-control"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select></div>
-          <div class="form-group"><label class="form-label">Tanggal</label><input name="date" type="date" class="form-control" required value="${new Date().toISOString().slice(0, 10)}" /></div>
+          <div class="form-group"><label class="form-label">Tanggal</label><input name="date" type="date" class="form-control" required value="${S.todayISO()}" /></div>
           <div class="form-group"><label class="form-label">Kategori</label><input name="category" class="form-control" required placeholder="Iuran / Donasi / Rapat / Operasional" /></div>
           <div class="form-group"><label class="form-label">Nominal (Rp) <span class="req">*</span></label><input name="amount" type="number" min="1000" step="500" class="form-control" required placeholder="150000" /></div>
           <div class="form-group span-2"><label class="form-label">Uraian Transaksi <span class="req">*</span></label><textarea name="description" class="form-control" required></textarea></div>
@@ -168,7 +186,7 @@
     const d = st.dues.find((x) => x.id === id);
     if (!d) return;
     d.status = "lunas";
-    d.paidAt = new Date().toISOString().slice(0, 10);
+    d.paidAt = S.todayISO();
     d.paymentMethod = "Tunai Kolektif";
     const m = S.memberById(d.memberId);
     const tx = {
@@ -318,12 +336,16 @@
   function renderLaporan(el) {
     const st = S.getState();
     const u = S.getCurrentUser();
+    const now = new Date();
+    const curM = now.getMonth() + 1;
+    const curY = now.getFullYear();
+    const curMLabel = `${SHORT_MONTHS[now.getMonth()]} ${curY}`;
     const villageRows = st.villages
       .filter((v) => u.role !== "pengurus_desa" || v.id === u.villageId)
       .map((v) => {
         const ms = st.members.filter((m) => m.villageId === v.id);
         const active = ms.filter((m) => m.status === "active").length;
-        const paid = st.dues.filter((d) => d.villageId === v.id && d.status === "lunas").length;
+        const paid = st.dues.filter((d) => d.villageId === v.id && Number(d.month) === curM && Number(d.year) === curY && d.status === "lunas").length;
         const cmp = st.complaints.filter((c) => c.villageId === v.id).length;
         return { v, total: ms.length, active, paid, cmp };
       });
@@ -349,7 +371,7 @@
 
       <div class="card">
         <div class="card-header">
-          <div><h3 class="card-title">Matriks Rekapitulasi per Desa (Kec. Cihaurbeuti)</h3><p class="card-subtitle">Ringkasan keanggotaan, iuran Desember 2026, dan tiket pengaduan</p></div>
+          <div><h3 class="card-title">Matriks Rekapitulasi per Desa (Kec. Cihaurbeuti)</h3><p class="card-subtitle">Ringkasan keanggotaan, iuran ${curMLabel}, dan tiket pengaduan</p></div>
           <button class="btn btn-outline btn-sm" onclick="PPDIPages.exportVillageRecapCSV()">Export Tabel CSV</button>
         </div>
         <div class="table-wrap">
@@ -373,14 +395,18 @@
 
   function exportVillageRecapCSV() {
     const st = S.getState();
+    const now = new Date();
+    const curM = now.getMonth() + 1;
+    const curY = now.getFullYear();
+    const curMLabel = `${SHORT_MONTHS[now.getMonth()]} ${curY}`;
     S.exportCSV(
       "rekap_desa_ppdi_cihaurbeuti.csv",
-      ["Kode", "Desa", "Total Terdaftar", "Aktif", "Iuran Lunas Des 2026", "Tiket Advokasi"],
+      ["Kode", "Desa", "Total Terdaftar", "Aktif", `Iuran Lunas ${curMLabel}`, "Tiket Advokasi"],
       st.villages.map((v) => [
         v.code, v.name,
         st.members.filter((m) => m.villageId === v.id).length,
         st.members.filter((m) => m.villageId === v.id && m.status === "active").length,
-        st.dues.filter((d) => d.villageId === v.id && d.status === "lunas").length,
+        st.dues.filter((d) => d.villageId === v.id && Number(d.month) === curM && Number(d.year) === curY && d.status === "lunas").length,
         st.complaints.filter((c) => c.villageId === v.id).length
       ])
     );
@@ -392,46 +418,79 @@
   function renderPengaturan(el) {
     const st = S.getState();
     const isAdmin = S.can("pengaturan", "manage");
+    // Normalisasi tab lama agar tautan/state tetap aman
+    const tabMap = { cloud: "data", privasi: "data", desa: "info", regulasi: "info", rbac: "info", audit: "info" };
+    if (tabMap[settingsTab]) {
+      if (["desa","regulasi","rbac","audit"].includes(settingsTab)) infoSubTab = settingsTab;
+      settingsTab = tabMap[settingsTab];
+    }
 
     el.innerHTML = `
       <div class="card">
         <div class="card-header">
-          <div><h3 class="card-title">Pengaturan Sistem, Kepatuhan & Audit</h3><p class="card-subtitle">Konfigurasi organisasi, landasan regulasi, matriks RBAC, UU PDP, dan pencadangan data</p></div>
+          <div><h3 class="card-title">Pengaturan</h3><p class="card-subtitle">Profil organisasi, akun, tampilan, sinkronisasi cloud, dan backup</p></div>
         </div>
         <div class="card-body">
           <div class="tabs">
-            ${[["profil","Profil Organisasi"],["akun","Akun Pengguna"],["cloud","Sinkronisasi Cloud"],["tampilan","Tampilan & Mata"],["regulasi","Regulasi"],["desa","11 Desa"],["rbac","Hak Akses"],["audit","Audit Log"],["privasi","Backup & Privasi"]].map(([k, lbl]) => `
+            ${[["profil","Profil"],["akun","Akun"],["tampilan","Tampilan"],["data","Data & Cloud"],["info","Info & Audit"]].map(([k, lbl]) => `
               <button class="tab-btn ${settingsTab === k ? "active" : ""}" onclick="PPDIPages.setSettingsTab('${k}')">${lbl}</button>`).join("")}
           </div>
 
-          ${settingsTab === "cloud" ? (() => {
+          ${settingsTab === "data" ? (() => {
             const cfg = global.PPDICloud ? global.PPDICloud.getConfig() : { url: "", anonKey: "" };
             const sess = global.PPDICloud ? global.PPDICloud.getSession() : null;
             return `
-              <div class="callout ${cfg.url ? "success" : "gold"} mb-16" style="font-size:12.5px">
-                <strong>Status Server Cloud:</strong> ${cfg.url ? `Terhubung otomatis ke Supabase (<span class="mono">${S.esc(cfg.url)}</span>)${sess && sess.user ? ` • Aktif sebagai: <strong>${S.esc(sess.user.name)} (${S.esc(S.ROLE_LABELS[sess.user.role] || sess.user.role)})</strong>` : " • Belum login."}` : "Belum terhubung."}
+              <div class="callout ${cfg.url ? "success" : "gold"} mb-12" style="font-size:12.5px">
+                <strong>Cloud Supabase:</strong> ${cfg.url ? `Terhubung${sess && sess.user ? ` sebagai <strong>${S.esc(sess.user.name)}</strong>` : ""}` : "Belum terhubung."}
               </div>
               <div class="flex gap-8 flex-wrap mb-16">
-                <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.syncPullMembers()">Tarik Data Terbaru dari Cloud</button>
-                <button type="button" class="btn btn-gold-outline btn-sm" onclick="PPDIPages.syncPushMembers()">Kirim Data Anggota Lokal ke Cloud</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.testCloudNow()">Uji Koneksi Server</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.syncPullMembers()">Tarik Data Terbaru</button>
+                <button type="button" class="btn btn-gold-outline btn-sm" onclick="PPDIPages.syncPushMembers()">Kirim Data Lokal</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.testCloudNow()">Cek Koneksi</button>
               </div>
               <div id="cloud-status-box" class="mb-16"></div>
-              <details style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--navy-50)">
-                <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--navy-900)">Pengaturan Server Kustom (Lanjutan)</summary>
+              <div class="grid-2 mb-16">
+                <div class="card" style="box-shadow:none">
+                  <div class="card-body">
+                    <h4 class="mt-0 mb-8" style="color:var(--navy-900)">Privasi (UU PDP)</h4>
+                    <label class="flex items-center gap-8 mb-8" style="font-size:13px">
+                      <input type="checkbox" ${st.settings.maskNikByDefault ? "checked" : ""} ${isAdmin ? "" : "disabled"} onchange="PPDIPages.toggleSetting('maskNikByDefault', this.checked)" />
+                      <span>Masking NIK otomatis</span>
+                    </label>
+                    <label class="flex items-center gap-8" style="font-size:13px">
+                      <input type="checkbox" ${st.settings.requirePdpConsent ? "checked" : ""} ${isAdmin ? "" : "disabled"} onchange="PPDIPages.toggleSetting('requirePdpConsent', this.checked)" />
+                      <span>Persetujuan UU PDP saat daftar</span>
+                    </label>
+                    <p class="form-help mt-12">Backup terakhir: ${st.settings.lastBackupAt ? S.formatDateTime(st.settings.lastBackupAt) : "Belum pernah"}</p>
+                  </div>
+                </div>
+                <div class="card" style="box-shadow:none">
+                  <div class="card-body">
+                    <h4 class="mt-0 mb-8" style="color:var(--navy-900)">Backup &amp; Cache</h4>
+                    <div class="flex flex-wrap gap-8">
+                      <button class="btn btn-primary btn-sm" onclick="PPDIPages.downloadBackup()">Unduh Backup</button>
+                      <button class="btn btn-outline btn-sm" onclick="PPDIApp.hardRefresh()">Segarkan Cache</button>
+                      ${isAdmin ? `
+                        <label class="btn btn-gold-outline btn-sm" style="cursor:pointer">
+                          Restore<input type="file" accept=".json" style="display:none" onchange="PPDIPages.restoreBackup(this)" />
+                        </label>
+                        <button class="btn btn-danger btn-sm" onclick="PPDIPages.confirmReset()">Kosongkan Data (0)</button>` : ""}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <details class="form-details">
+                <summary>Pengaturan Server Kustom (Lanjutan)</summary>
                 <form id="cloud-cfg-form" class="form-grid mt-12">
                   <div class="form-group span-2">
                     <label class="form-label">Supabase Project URL</label>
                     <input name="url" type="url" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.url || "")}" placeholder="https://xxxxxxxx.supabase.co" />
                   </div>
                   <div class="form-group span-2">
-                    <label class="form-label">Publishable Key (JANGAN service_role / sb_secret)</label>
+                    <label class="form-label">Publishable Key (bukan service_role / sb_secret)</label>
                     <input name="anonKey" type="text" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(cfg.anonKey || "")}" placeholder="sb_publishable_..." />
-                    <span class="form-help">Kosongkan untuk kembali ke server default PPDI PK Kecamatan Cihaurbeuti.</span>
                   </div>
-                  ${isAdmin ? `<div class="form-group span-2">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.saveCloudConfig()">Simpan &amp; Uji Koneksi</button>
-                  </div>` : ""}
+                  ${isAdmin ? `<div class="form-group span-2"><button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.saveCloudConfig()">Simpan &amp; Uji</button></div>` : ""}
                 </form>
               </details>`;
           })() : settingsTab === "akun" ? (() => {
@@ -440,38 +499,33 @@
             return `
             <div class="flex flex-wrap justify-between items-center gap-12 mb-12">
               <div>
-                <h4 class="mt-0 mb-0" style="color:var(--navy-900)">Kelola Akun Pengguna (${st.users.length})</h4>
-                <p class="form-help mt-0 mb-0"><strong>Super Admin hanya 1 akun.</strong> Anggota cukup masuk pakai <strong>Username, Email, atau No. HP</strong>. Ganti nama &amp; sandi sendiri lewat menu <em>Profil &amp; Sandi</em>.</p>
+                <h4 class="mt-0 mb-0" style="color:var(--navy-900)">Akun Pengguna (${st.users.length})</h4>
+                <p class="form-help mt-0 mb-0">1 Super Admin. Anggota login pakai <strong>Username, Email, atau No. HP</strong>.</p>
               </div>
               ${isAdmin ? `<div class="flex gap-8 flex-wrap">
                 ${missingCount > 0
-                  ? `<button type="button" class="btn btn-gold btn-sm" onclick="PPDIPages.openBulkAccountModal()">Buat Akun Semua Anggota (${missingCount})</button>`
-                  : `<button type="button" class="btn btn-outline btn-sm" onclick="PPDIPages.openBulkAccountModal()">Buat Akun Massal</button>`}
-                <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.openAccountForm()">+ Buat Akun Baru</button>
+                  ? `<button type="button" class="btn btn-gold btn-sm" onclick="PPDIPages.openBulkAccountModal()">+ Buat Semua (${missingCount})</button>`
+                  : ""}
+                <button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.openAccountForm()">+ 1 Akun</button>
               </div>` : ""}
-            </div>
-            <div class="callout ${isAdmin ? "success" : "warn"} mb-12" style="font-size:12px">
-              ${isAdmin
-                ? `<strong>Cara Termudah (1 Klik):</strong> Tekan <strong>Buat Akun Semua Anggota</strong> untuk membuat akun otomatis bagi seluruh anggota aktif sekaligus, lalu tekan <strong>Kirim WA</strong> pada tiap nama. Akun langsung tersimpan di server <strong>Supabase</strong>.`
-                : `<strong>Mode Baca Saja:</strong> Pembuatan akun, reset kata sandi, dan penonaktifan akun hanya dapat dilakukan oleh <strong>Super Admin</strong>.`}
             </div>
             <div class="table-wrap">
               <table class="data-table">
-                <thead><tr><th>Nama</th><th>Username / Email</th><th>Peran</th><th>Desa / Status</th>${isAdmin ? "<th>Aksi</th>" : ""}</tr></thead>
+                <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th>${isAdmin ? "<th>Aksi</th>" : ""}</tr></thead>
                 <tbody>
                   ${st.users.map((usr) => `<tr>
                     <td><strong>${S.esc(usr.name)}</strong>${usr.phone ? `<div class="text-muted" style="font-size:11px">${S.esc(usr.phone)}</div>` : ""}</td>
-                    <td class="mono" style="font-size:12px">@${S.esc(usr.username || "-")}${usr.email ? `<div class="text-muted" style="font-family:inherit;font-size:11px">${S.esc(usr.email)}</div>` : ""}</td>
+                    <td class="mono" style="font-size:12px">${S.esc(usr.username || "-")}</td>
                     <td><span class="badge ${usr.role === "super_admin" ? "badge-navy" : "badge-gold"}">${S.esc(S.ROLE_LABELS[usr.role])}</span></td>
                     <td>
-                      ${usr.villageId ? `Desa ${S.esc(S.villageName(usr.villageId))} • ` : ""}
+                      ${usr.villageId ? `<small class="text-muted">Desa ${S.esc(S.villageName(usr.villageId))}</small><br/>` : ""}
                       ${usr.active === false ? `<span class="badge badge-danger">Nonaktif</span>` : `<span class="badge badge-success">Aktif</span>`}
                     </td>
                     ${isAdmin ? `<td><div class="actions-cell">
                       <button class="btn btn-success btn-xs" onclick="PPDIPages.waShareUser('${usr.id}')">Kirim WA</button>
-                      <button class="btn btn-outline btn-xs" onclick="PPDIPages.promptResetPassword('${usr.id}')">Reset Sandi</button>
+                      <button class="btn btn-outline btn-xs" onclick="PPDIPages.promptResetPassword('${usr.id}')">Reset</button>
                       ${usr.role !== "super_admin" ? `
-                        <button class="btn btn-ghost btn-xs" onclick="PPDIPages.toggleAccount('${usr.id}')">${usr.active === false ? "Aktifkan" : "Nonaktifkan"}</button>
+                        <button class="btn btn-ghost btn-xs" onclick="PPDIPages.toggleAccount('${usr.id}')">${usr.active === false ? "Aktifkan" : "Nonaktif"}</button>
                         <button class="btn btn-ghost btn-xs text-danger" onclick="PPDIPages.removeAccount('${usr.id}')">Hapus</button>` : `<span class="badge badge-muted">Utama</span>`}
                     </div></td>` : ""}
                   </tr>`).join("")}
@@ -483,36 +537,30 @@
             const curD = global.PPDIApp.getDimLevel();
             return `
               <div class="grid-3 mb-16">
-                <button type="button" class="mode-card ${curT === "light" ? "active" : ""}" onclick="PPDIApp.setTheme('light',false); PPDIApp.rerender()">
+                <button type="button" class="mode-card ${curT === "light" ? "active" : ""}" data-mode-card="light" onclick="PPDIPages.pickThemeInstant('light')">
                   <div class="mode-preview mode-preview-light"></div>
                   <strong>Mode Siang</strong>
-                  <span>Terang, bersih, dan kontras tinggi untuk penggunaan siang hari.</span>
+                  <span>Terang dan jelas.</span>
                 </button>
-                <button type="button" class="mode-card ${curT === "dim" ? "active" : ""}" onclick="PPDIApp.setTheme('dim',false); PPDIApp.rerender()">
+                <button type="button" class="mode-card ${curT === "dim" ? "active" : ""}" data-mode-card="dim" onclick="PPDIPages.pickThemeInstant('dim')">
                   <div class="mode-preview mode-preview-dim"></div>
-                  <strong>Mode Redup (Pelindung Mata)</strong>
-                  <span>Nuansa hangat dengan filter pengurang cahaya biru & silau agar mata tidak cepat lelah.</span>
+                  <strong>Mode Redup</strong>
+                  <span>Pelindung mata hangat.</span>
                 </button>
-                <button type="button" class="mode-card ${curT === "dark" ? "active" : ""}" onclick="PPDIApp.setTheme('dark',false); PPDIApp.rerender()">
+                <button type="button" class="mode-card ${curT === "dark" ? "active" : ""}" data-mode-card="dark" onclick="PPDIPages.pickThemeInstant('dark')">
                   <div class="mode-preview mode-preview-dark"></div>
                   <strong>Mode Malam</strong>
-                  <span>Latar gelap navy-obsidian nyaman dipakai malam hari di ruangan minim cahaya.</span>
+                  <span>Gelap nyaman malam hari.</span>
                 </button>
               </div>
               <div class="card" style="box-shadow:none">
                 <div class="card-body">
                   <div class="flex justify-between items-center mb-8">
-                    <div>
-                      <h4 class="mt-0 mb-0" style="color:var(--navy-900)">Intensitas Filter Redup / Hangat (Mode Redup)</h4>
-                      <p class="form-help mt-0 mb-0">Atur seberapa hangat &amp; redup lapisan filter pelindung mata saat Mode Redup aktif.</p>
-                    </div>
+                    <strong>Intensitas Mode Redup</strong>
                     <span id="settings-dim-label" class="badge badge-gold">${curD}%</span>
                   </div>
                   <input id="settings-dim-slider" type="range" min="0" max="50" step="2" value="${curD}" class="dim-slider" oninput="PPDIApp.setDimLevel(this.value)" />
-                  <div class="dim-slider-labels"><span>0% (Normal)</span><span>22% (Nyaman)</span><span>50% (Sangat Redup)</span></div>
-                  <div class="callout gold mt-16">
-                    <strong>Catatan Kenyamanan Mata:</strong> Mode Redup mengurangi intensitas cahaya biru dan silau layar agar mata lebih rileks. Mode ini juga tidak memengaruhi hasil cetak PDF (KTA, Surat, dan Laporan tetap tercetak putih bersih).
-                  </div>
+                  <div class="dim-slider-labels"><span>Ringan</span><span>Nyaman</span><span>Sangat Redup</span></div>
                 </div>
               </div>`;
           })() : settingsTab === "profil" ? `
@@ -522,23 +570,23 @@
                 <input name="name" class="form-control" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.name)}" />
               </div>
               <div class="form-group">
-                <label class="form-label">Kode Organisasi (Penomoran Surat)</label>
+                <label class="form-label">Kode Surat</label>
                 <input name="code" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.code)}" />
               </div>
               <div class="form-group">
                 <label class="form-label">Nama Ketua PPDI PK</label>
-                <input name="chairperson" class="form-control" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.chairperson)}" placeholder="Isi nama lengkap ketua" />
+                <input name="chairperson" class="form-control" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.chairperson)}" placeholder="Nama lengkap ketua" />
               </div>
               <div class="form-group">
                 <label class="form-label">Nama Sekretaris PPDI PK</label>
-                <input name="secretary" class="form-control" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.secretary)}" placeholder="Isi nama lengkap sekretaris" />
+                <input name="secretary" class="form-control" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.secretary)}" placeholder="Nama lengkap sekretaris" />
               </div>
               <div class="form-group">
                 <label class="form-label">Email Sekretariat</label>
                 <input name="email" type="email" class="form-control" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.email)}" placeholder="sekretariat@..." />
               </div>
               <div class="form-group">
-                <label class="form-label">Nominal Iuran Bulanan (Rp)</label>
+                <label class="form-label">Iuran Bulanan (Rp)</label>
                 <input name="duesAmount" type="number" min="0" step="1000" class="form-control" ${isAdmin ? "" : "readonly"} value="${Number(st.organization.duesAmount) || 0}" />
               </div>
               <div class="form-group span-2">
@@ -546,110 +594,85 @@
                 <input name="address" class="form-control" ${isAdmin ? "" : "readonly"} value="${S.esc(st.organization.address)}" />
               </div>
               <div class="form-group span-2">
-                <label class="form-label">URL Publik Aplikasi (Tujuan Scan Barcode / QR Code)</label>
-                <input name="appBaseUrl" type="url" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(st.settings.appBaseUrl || "")}" placeholder="Contoh: https://ppdi-cihaurbeuti.pages.dev/" />
-                <span class="form-help">Saat QR Code KTA atau Absensi dipindai kamera HP, sistem akan langsung membuka alamat aplikasi ini. Jika masih kosong, QR menggunakan alamat saat aplikasi dibuka (${S.isLocalAppUrl() ? "<strong>saat ini masih lokal/file — isi URL domain online HTTPS agar bisa dibuka dari HP lain</strong>" : "URL publik terdeteksi otomatis"}).</span>
+                <label class="form-label">URL Publik Aplikasi (Tujuan Scan QR)</label>
+                <input name="appBaseUrl" type="url" class="form-control mono" ${isAdmin ? "" : "readonly"} value="${S.esc(st.settings.appBaseUrl || "")}" placeholder="https://..." />
               </div>
               ${isAdmin ? `<div class="form-group span-2">
-                <button type="button" class="btn btn-primary btn-sm" style="align-self:flex-start" onclick="PPDIPages.saveOrgProfile()">Simpan Identitas Organisasi</button>
+                <button type="button" class="btn btn-primary btn-sm" style="align-self:flex-start" onclick="PPDIPages.saveOrgProfile()">Simpan Profil</button>
               </div>` : ""}
-            </form>` : settingsTab === "regulasi" ? `
-            <div class="callout warn mb-16">
-              <strong>Catatan Kelembagaan:</strong> PPDI merupakan organisasi profesi/kemasyarakatan perangkat desa, bukan lembaga pemerintahan desa. Daftar regulasi dan ketentuan teknis menteri wajib diverifikasi berdasarkan peraturan perundang-undangan yang berlaku saat sistem diluncurkan.
+            </form>` : `
+            <div class="flex gap-8 flex-wrap mb-12">
+              ${[["desa","11 Desa"],["regulasi","Regulasi"],["rbac","Hak Akses"],["audit","Audit Log"]].map(([k, lbl]) => `
+                <button type="button" class="btn ${infoSubTab === k ? "btn-primary" : "btn-outline"} btn-xs" onclick="PPDIPages.setInfoSubTab('${k}')">${lbl}</button>`).join("")}
             </div>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead><tr><th>Regulasi / Dokumen</th><th>Fungsi dalam Sistem</th><th>Status Verifikasi</th></tr></thead>
-                <tbody>
-                  <tr><td><strong>UU No. 6 Tahun 2014 tentang Desa</strong></td><td>Referensi pengaturan pemerintahan desa dan perangkat desa</td><td><span class="badge badge-success">Referensi Utama</span></td></tr>
-                  <tr><td><strong>UU No. 3 Tahun 2024</strong></td><td>Perubahan kedua atas UU Desa, termasuk ketentuan terkait perangkat desa</td><td><span class="badge badge-success">Referensi Utama</span></td></tr>
-                  <tr><td><strong>PP No. 16 Tahun 2026</strong></td><td>Peraturan pelaksanaan UU Desa; ditelaah untuk relevansi administrasi perangkat desa</td><td><span class="badge badge-warn">Perlu Verifikasi Teknis</span></td></tr>
-                  <tr><td><strong>AD/ART PPDI</strong></td><td>Dasar keanggotaan, kepengurusan, hak dan kewajiban organisasi</td><td><span class="badge badge-info">Pedoman Internal</span></td></tr>
-                  <tr><td><strong>Peraturan Menteri terkait</strong></td><td>Referensi administrasi & status perangkat desa</td><td><span class="badge badge-warn">Diverifikasi Saat Rilis</span></td></tr>
-                  <tr><td><strong>UU No. 27 Tahun 2022 (UU PDP)</strong></td><td>Perlindungan data pribadi anggota (masking NIK, minimasi, RBAC, audit)</td><td><span class="badge badge-success">Aktif Diterapkan</span></td></tr>
-                </tbody>
-              </table>
-            </div>` : settingsTab === "desa" ? `
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead><tr><th>Kode</th><th>Nama Desa</th><th>Kode Wilayah (Referensi*)</th><th>Alamat Sekretariat</th><th>Anggota Aktif</th></tr></thead>
-                <tbody>
-                  ${st.villages.map((v) => `<tr>
-                    <td class="mono">${S.esc(v.code)}</td>
-                    <td><strong>Desa ${S.esc(v.name)}</strong></td>
-                    <td class="mono" style="font-size:12px">${S.esc(v.kemendagri)}</td>
-                    <td>${S.esc(v.address)}</td>
-                    <td><span class="badge badge-success">${st.members.filter((m) => m.villageId === v.id && m.status === "active").length}</span></td>
-                  </tr>`).join("")}
-                </tbody>
-              </table>
-            </div>
-            <p class="form-help mt-8">*Kode wilayah bersifat referensi awal dan perlu diverifikasi terhadap data resmi Pemkab Ciamis / Kemendagri saat implementasi produksi.</p>` : settingsTab === "rbac" ? `
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead><tr><th>Modul</th>${Object.values(S.ROLE_LABELS).map((rl) => `<th class="text-center" style="font-size:10.5px">${S.esc(rl)}</th>`).join("")}</tr></thead>
-                <tbody>
-                  ${Object.keys(S.PERMISSIONS).filter((k) => k !== "informasi").map((mod) => `<tr>
-                    <td><strong>${mod.toUpperCase()}</strong></td>
-                    ${Object.keys(S.ROLE_LABELS).map((role) => {
-                      const actions = Object.entries(S.PERMISSIONS[mod]).filter(([, roles]) => roles.includes(role)).map(([a]) => a);
-                      return `<td class="text-center" style="font-size:10.5px">${actions.length ? `<span class="badge badge-success">${actions.join(", ")}</span>` : `<span class="text-muted">—</span>`}</td>`;
-                    }).join("")}
-                  </tr>`).join("")}
-                </tbody>
-              </table>
-            </div>` : settingsTab === "audit" ? `
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead><tr><th>Waktu</th><th>Aktor</th><th>Role</th><th>Aksi</th><th>Ringkasan Aktivitas</th></tr></thead>
-                <tbody>
-                  ${st.auditLogs.slice(0, 60).map((au) => `<tr>
-                    <td style="font-size:11.5px;white-space:nowrap">${S.formatDateTime(au.at)}</td>
-                    <td><strong>${S.esc(au.actor)}</strong></td>
-                    <td><span class="badge badge-muted">${S.esc(au.role)}</span></td>
-                    <td class="mono" style="font-size:11.5px">${S.esc(au.action)}</td>
-                    <td style="font-size:12.5px">${S.esc(au.summary)}</td>
-                  </tr>`).join("") || `<tr><td colspan="5"><div class="empty-state"><strong>Belum ada riwayat aktivitas.</strong>Log audit akan tercatat otomatis saat sistem digunakan.</div></td></tr>`}
-                </tbody>
-              </table>
-            </div>` : `
-            <div class="grid-2">
-              <div class="card" style="box-shadow:none">
-                <div class="card-body">
-                  <h4 class="mt-0" style="color:var(--navy-900)">Perlindungan Data Pribadi (UU PDP)</h4>
-                  <label class="flex items-center gap-8 mb-12" style="font-size:13px">
-                    <input type="checkbox" ${st.settings.maskNikByDefault ? "checked" : ""} ${isAdmin ? "" : "disabled"} onchange="PPDIPages.toggleSetting('maskNikByDefault', this.checked)" />
-                    <span>Masking NIK secara default pada tabel & ekspor</span>
-                  </label>
-                  <label class="flex items-center gap-8" style="font-size:13px">
-                    <input type="checkbox" ${st.settings.requirePdpConsent ? "checked" : ""} ${isAdmin ? "" : "disabled"} onchange="PPDIPages.toggleSetting('requirePdpConsent', this.checked)" />
-                    <span>Wajibkan persetujuan UU PDP saat registrasi anggota</span>
-                  </label>
-                  <p class="form-help mt-12">Backup terakhir: ${st.settings.lastBackupAt ? S.formatDateTime(st.settings.lastBackupAt) : "Belum pernah diekspor"}</p>
-                </div>
+            ${infoSubTab === "regulasi" ? `
+              <div class="callout warn mb-12" style="font-size:12px">
+                PPDI adalah organisasi profesi perangkat desa (bukan pemerintahan desa). Verifikasi regulasi teknis terbaru sebelum penerapan resmi.
               </div>
-              <div class="card" style="box-shadow:none">
-                <div class="card-body">
-                  <h4 class="mt-0" style="color:var(--navy-900)">Backup, Restore & Pemulihan Data</h4>
-                  <div class="flex flex-wrap gap-8">
-                    <button class="btn btn-primary btn-sm" onclick="PPDIPages.downloadBackup()">Unduh Backup JSON</button>
-                    <button class="btn btn-outline btn-sm" onclick="PPDIApp.hardRefresh()">Segarkan Cache</button>
-                    ${isAdmin ? `
-                      <label class="btn btn-gold-outline btn-sm" style="cursor:pointer">
-                        Restore JSON<input type="file" accept=".json" style="display:none" onchange="PPDIPages.restoreBackup(this)" />
-                      </label>
-                      <button class="btn btn-danger btn-sm" onclick="PPDIPages.confirmReset()">Kosongkan Semua Data (0)</button>` : ""}
-                  </div>
-                  <p class="form-help mt-12">Untuk skala produksi (VPS + PostgreSQL), gunakan backup terenkripsi harian otomatis (<code>pg_dump</code> + sinkronisasi S3).</p>
-                </div>
-              </div>
-            </div>`}
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Regulasi</th><th>Fungsi</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>UU 6/2014</strong></td><td>Pemerintahan &amp; perangkat desa</td><td><span class="badge badge-success">Utama</span></td></tr>
+                    <tr><td><strong>UU 3/2024</strong></td><td>Perubahan kedua UU Desa</td><td><span class="badge badge-success">Utama</span></td></tr>
+                    <tr><td><strong>PP 16/2026*</strong></td><td>Peraturan pelaksanaan UU Desa</td><td><span class="badge badge-warn">Verifikasi</span></td></tr>
+                    <tr><td><strong>AD/ART PPDI</strong></td><td>Keanggotaan &amp; organisasi</td><td><span class="badge badge-info">Internal</span></td></tr>
+                    <tr><td><strong>UU 27/2022 (PDP)</strong></td><td>Perlindungan data pribadi</td><td><span class="badge badge-success">Aktif</span></td></tr>
+                  </tbody>
+                </table>
+              </div>` : infoSubTab === "desa" ? `
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Kode</th><th>Desa</th><th>Aktif</th></tr></thead>
+                  <tbody>
+                    ${st.villages.map((v) => `<tr>
+                      <td class="mono">${S.esc(v.code)}</td>
+                      <td><strong>Desa ${S.esc(v.name)}</strong></td>
+                      <td><span class="badge badge-success">${st.members.filter((m) => m.villageId === v.id && m.status === "active").length}</span></td>
+                    </tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>` : infoSubTab === "rbac" ? `
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Modul</th>${Object.values(S.ROLE_LABELS).map((rl) => `<th class="text-center" style="font-size:10.5px">${S.esc(rl)}</th>`).join("")}</tr></thead>
+                  <tbody>
+                    ${Object.keys(S.PERMISSIONS).filter((k) => k !== "informasi").map((mod) => `<tr>
+                      <td><strong>${mod.toUpperCase()}</strong></td>
+                      ${Object.keys(S.ROLE_LABELS).map((role) => {
+                        const actions = Object.entries(S.PERMISSIONS[mod]).filter(([, roles]) => roles.includes(role)).map(([a]) => a);
+                        return `<td class="text-center" style="font-size:10.5px">${actions.length ? `<span class="badge badge-success">${actions.join(", ")}</span>` : `<span class="text-muted">—</span>`}</td>`;
+                      }).join("")}
+                    </tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>` : `
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Ringkasan</th></tr></thead>
+                  <tbody>
+                    ${st.auditLogs.slice(0, 50).map((au) => `<tr>
+                      <td style="font-size:11.5px;white-space:nowrap">${S.formatDateTime(au.at)}</td>
+                      <td><strong>${S.esc(au.actor)}</strong></td>
+                      <td class="mono" style="font-size:11px">${S.esc(au.action)}</td>
+                      <td style="font-size:12px">${S.esc(au.summary)}</td>
+                    </tr>`).join("") || `<tr><td colspan="4"><div class="empty-state">Belum ada riwayat aktivitas.</div></td></tr>`}
+                  </tbody>
+                </table>
+              </div>`}`}
         </div>
       </div>
     `;
   }
 
   function setSettingsTab(t) { settingsTab = t; PPDIApp.rerender(); }
+  function setInfoSubTab(t) { infoSubTab = t; PPDIApp.rerender(); }
+  function pickThemeInstant(mode) {
+    global.PPDIApp.setTheme(mode, false);
+    document.querySelectorAll("[data-mode-card]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.modeCard === mode);
+    });
+  }
 
   function toggleSetting(key, val) {
     S.getState().settings[key] = val;
@@ -973,60 +996,53 @@
 
     const initTargets = getMissingActiveMembers(initialVillage);
     UI.openModal({
-      title: "Buat Akun Otomatis untuk Semua Anggota",
+      title: "Buat Akun Semua Anggota",
       size: "md",
       body: `
         <div id="bulk-err" class="callout danger hidden mb-12" style="font-size:12.3px"></div>
-        <div class="callout success mb-12" style="font-size:12.5px">
-          Cukup <strong>1 klik</strong>: sistem otomatis membuat username pendek (mis. <span class="mono">hendra01</span>) untuk tiap anggota aktif yang belum punya akun. Semua akun langsung terhubung ke data masing-masing dan bisa masuk pakai <strong>Username</strong> atau <strong>No. HP</strong>.
-        </div>
         <form id="bulk-acc-form" class="form-grid">
           <div class="form-group span-2">
-            <label class="form-label">Pilih Cakupan Desa</label>
+            <label class="form-label">Desa</label>
             <select id="bulk-village" name="villageId" class="form-control">
-              <option value="" ${!initialVillage ? "selected" : ""}>Semua Desa (${allMissing.length} anggota belum punya akun)</option>
+              <option value="" ${!initialVillage ? "selected" : ""}>Semua Desa (${allMissing.length} anggota)</option>
               ${st.villages.map((v) => {
                 const cnt = getMissingActiveMembers(v.id).length;
-                return `<option value="${v.id}" ${initialVillage === v.id ? "selected" : ""} ${cnt === 0 ? "disabled" : ""}>Desa ${S.esc(v.name)} (${cnt} anggota)</option>`;
+                return `<option value="${v.id}" ${initialVillage === v.id ? "selected" : ""} ${cnt === 0 ? "disabled" : ""}>Desa ${S.esc(v.name)} (${cnt})</option>`;
               }).join("")}
             </select>
           </div>
-          <div class="form-group span-2">
-            <label class="form-label">Pilihan Kata Sandi Awal</label>
-            <label class="flex items-center gap-8" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer">
-              <input type="radio" name="pwMode" value="random" checked />
-              <span><strong>Otomatis acak per anggota</strong> (direkomendasikan — paling aman)</span>
-            </label>
-            <label class="flex items-center gap-8 mt-8" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer">
-              <input type="radio" name="pwMode" value="shared" />
-              <span><strong>Pakai 1 sandi awal sama untuk semua</strong> (mudah diumumkan di grup WA)</span>
-            </label>
-          </div>
-          <div class="form-group span-2" id="bulk-shared-wrap" style="display:none">
-            <label class="form-label">Sandi Awal Bersama (min. 6 karakter)</label>
+          <div class="form-group span-2" id="bulk-shared-wrap">
+            <label class="form-label">Sandi Awal (min. 6 karakter)</label>
             <input id="bulk-shared-pw" name="sharedPw" type="text" class="form-control mono" placeholder="contoh: ppdi2026" value="ppdi2026" minlength="6" />
-            <span class="form-help">Setiap anggota tetap diminta mengganti sandi sendiri saat pertama kali masuk.</span>
+            <span class="form-help">Setiap anggota tetap diminta ganti sandi sendiri saat masuk pertama kali.</span>
+          </div>
+          <div class="form-group span-2">
+            <label class="flex items-center gap-8" style="font-size:12.8px;cursor:pointer">
+              <input id="bulk-random-chk" type="checkbox" />
+              <span>Gunakan sandi acak unik per anggota (lebih aman)</span>
+            </label>
           </div>
         </form>
         <div id="bulk-progress" class="callout hidden mt-12" style="font-size:12.5px"></div>`,
       footer: `
         <button id="bulk-cancel-btn" class="btn btn-outline" onclick="PPDIUI.closeModal()">Batal</button>
-        <button id="bulk-submit-btn" class="btn btn-gold" onclick="PPDIPages.runBulkCreateAccounts()">Buat ${initTargets.length} Akun Sekarang</button>`,
+        <button id="bulk-submit-btn" class="btn btn-gold" onclick="PPDIPages.runBulkCreateAccounts()">Buat ${initTargets.length} Akun</button>`,
       onOpen: () => {
         const vSel = document.getElementById("bulk-village");
         const submitBtn = document.getElementById("bulk-submit-btn");
         const sharedWrap = document.getElementById("bulk-shared-wrap");
+        const randChk = document.getElementById("bulk-random-chk");
         const updateCount = () => {
           const n = getMissingActiveMembers(vSel.value).length;
-          submitBtn.textContent = `Buat ${n} Akun Sekarang`;
+          submitBtn.textContent = `Buat ${n} Akun`;
           submitBtn.disabled = n === 0;
         };
         vSel.addEventListener("change", updateCount);
-        document.querySelectorAll("input[name='pwMode']").forEach((r) => {
-          r.addEventListener("change", () => {
-            sharedWrap.style.display = r.value === "shared" && r.checked ? "flex" : "none";
+        if (randChk) {
+          randChk.addEventListener("change", () => {
+            sharedWrap.style.display = randChk.checked ? "none" : "flex";
           });
-        });
+        }
       }
     });
   }
@@ -1039,8 +1055,8 @@
     const vSel = document.getElementById("bulk-village");
     err.classList.add("hidden");
 
-    const modeEl = document.querySelector("input[name='pwMode']:checked");
-    const pwMode = modeEl ? modeEl.value : "random";
+    const randChk = document.getElementById("bulk-random-chk");
+    const pwMode = randChk && randChk.checked ? "random" : "shared";
     const sharedPw = (document.getElementById("bulk-shared-pw").value || "").trim();
     if (pwMode === "shared" && sharedPw.length < 6) {
       err.textContent = "Sandi awal bersama minimal 6 karakter.";
@@ -1293,7 +1309,7 @@
     renderKeuangan, setFinanceTab, openTxForm, saveTx, markDuePaid, exportFinanceCSV, printFinanceReport,
     renderPelatihan, openQuiz, submitQuiz, openTrainingForm, saveTraining,
     renderLaporan, exportVillageRecapCSV,
-    renderPengaturan, setSettingsTab, toggleSetting, saveOrgProfile, downloadBackup, restoreBackup, confirmReset,
+    renderPengaturan, setSettingsTab, setInfoSubTab, pickThemeInstant, toggleSetting, saveOrgProfile, downloadBackup, restoreBackup, confirmReset,
     openAccountForm, saveAccount, promptResetPassword, toggleAccount, removeAccount,
     openBulkAccountModal, runBulkCreateAccounts, copyBulkText, downloadBulkAccountsCSV, waShareUser,
     saveCloudConfig, testCloudNow, openCloudLogin, doCloudLogin, syncPushMembers, syncPullMembers, cloudLogout,
