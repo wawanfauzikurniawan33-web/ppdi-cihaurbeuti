@@ -213,6 +213,7 @@
 
   function renderSidebar() {
     const nav = document.getElementById("sidebar-nav");
+    const u = S.getCurrentUser();
     const pendingMem = S.getVisibleMembers().filter((m) => m.status === "submitted_desa").length;
     const openCmp = S.getVisibleComplaints().filter((c) => c.status === "open").length;
     const allowedItems = NAV_ITEMS.filter((it) => S.can(it.id, "view"));
@@ -221,11 +222,12 @@
     nav.innerHTML = allowedItems.map((it) => {
       const header = it.group !== lastGroup ? `<div class="nav-section-label">${it.group}</div>` : "";
       lastGroup = it.group;
-      const badge = it.id === "anggota" && pendingMem > 0 ? pendingMem
+      const lbl = (it.id === "anggota" && u && u.role === "anggota") ? "Profil & KTA" : it.label;
+      const badge = it.id === "anggota" && u && u.role !== "anggota" && pendingMem > 0 ? pendingMem
         : it.id === "advokasi" && openCmp > 0 ? openCmp : 0;
       return `${header}<button type="button" class="nav-item ${currentPage === it.id ? "active" : ""}" data-nav="${it.id}">
         ${it.icon}
-        <span>${it.label}</span>
+        <span>${lbl}</span>
         ${badge ? `<span class="nav-pill">${badge}</span>` : ""}
       </button>`;
     }).join("") + `
@@ -249,9 +251,10 @@
   function renderMobileBottomNav() {
     const box = document.getElementById("mobile-bottom-nav");
     if (!box) return;
+    const u = S.getCurrentUser();
     const items = [
       { id: "dashboard", label: "Beranda",  icon: S.icon("home") },
-      { id: "anggota",   label: "Anggota",  icon: S.icon("users") },
+      { id: "anggota",   label: u && u.role === "anggota" ? "KTA Saya" : "Anggota",  icon: S.icon("users") },
       { id: "agenda",    label: "Agenda",   icon: S.icon("calendar") },
       { id: "advokasi",  label: "Advokasi", icon: S.icon("shield") }
     ];
@@ -271,8 +274,10 @@
     if (!S.can(pageId, "view")) pageId = "dashboard";
     currentPage = pageId;
     const meta = NAV_ITEMS.find((x) => x.id === pageId) || NAV_ITEMS[0];
-    document.getElementById("page-title").textContent = meta.label;
-    document.getElementById("page-subtitle").textContent = meta.subtitle;
+    const u = S.getCurrentUser();
+    const isAnggotaProfil = pageId === "anggota" && u && u.role === "anggota";
+    document.getElementById("page-title").textContent = isAnggotaProfil ? "Profil & KTA Saya" : meta.label;
+    document.getElementById("page-subtitle").textContent = isAnggotaProfil ? "Profil pribadi, masa jabatan 60 thn & KTA Digital QR" : meta.subtitle;
 
     renderSidebar();
     renderMobileBottomNav();
@@ -615,8 +620,10 @@
       title: m.fullName, sub: `Anggota • Desa ${S.villageName(m.villageId)} • ${m.position}`,
       action: () => { navigate("anggota"); P.showMemberDetail(m.id); }
     }));
+    const curU = S.getCurrentUser();
     S.getState().letters.filter((l) =>
-      l.subject.toLowerCase().includes(term) || l.number.toLowerCase().includes(term)
+      (!curU || curU.role !== "anggota" || l.type === "edaran" || l.type === "undangan") &&
+      (l.subject.toLowerCase().includes(term) || l.number.toLowerCase().includes(term))
     ).slice(0, 3).forEach((l) => results.push({
       title: l.subject, sub: `Surat • ${l.number}`,
       action: () => { navigate("surat"); P.previewLetter(l.id); }

@@ -55,7 +55,7 @@
         <div class="card-body">
           <div class="tabs">
             <button class="tab-btn ${financeTab === "kas" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('kas')">Buku Kas & Transaksi</button>
-            <button class="tab-btn ${financeTab === "iuran" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('iuran')">Iuran Anggota (Des 2026)</button>
+            <button class="tab-btn ${financeTab === "iuran" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('iuran')">${u.role === "anggota" ? "Status Iuran Saya" : "Iuran Anggota (Des 2026)"}</button>
             <button class="tab-btn ${financeTab === "laporan" ? "active" : ""}" onclick="PPDIPages.setFinanceTab('laporan')">Laporan Bulanan / Tahunan</button>
           </div>
 
@@ -442,8 +442,10 @@
               </div>
               ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" onclick="PPDIPages.openAccountForm()">+ Buat Akun Baru</button>` : ""}
             </div>
-            <div class="callout success mb-12" style="font-size:12px">
-              <strong>Sinkronisasi Cloud Aktif:</strong> Semua akun yang dibuat di sini langsung tersimpan di server <strong>Supabase</strong>. Ketua, pengurus, dan anggota dapat langsung masuk dari HP, tablet, atau laptop masing-masing menggunakan username dan kata sandi awal.
+            <div class="callout ${isAdmin ? "success" : "warn"} mb-12" style="font-size:12px">
+              ${isAdmin
+                ? `<strong>Sinkronisasi Cloud Aktif:</strong> Semua akun yang dibuat di sini langsung tersimpan di server <strong>Supabase</strong>. Ketua, pengurus, dan anggota dapat langsung masuk dari HP, tablet, atau laptop masing-masing menggunakan username dan kata sandi awal.`
+                : `<strong>Mode Baca Saja:</strong> Pembuatan akun, reset kata sandi, dan penonaktifan akun hanya dapat dilakukan oleh <strong>Super Admin</strong>.`}
             </div>
             <div class="table-wrap">
               <table class="data-table">

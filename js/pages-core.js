@@ -29,15 +29,24 @@
     const upcomingEvents = st.events.filter((e) => e.status === "terjadwal").sort((a, b) => a.date.localeCompare(b.date));
     const myMember = u.memberId ? S.memberById(u.memberId) : null;
 
-    // Personal view for Anggota PPDI
+    // Personal view for Anggota PPDI (UU PDP — hanya data pribadi, KTA, edaran/undangan, agenda, pengaduan sendiri)
     if (u.role === "anggota") {
+      const myAge = myMember ? S.calculateAge(myMember.birthDate) : null;
+      const myRet = myMember ? S.calculateRetirement60(myMember.birthDate) : null;
+      const myLetters = st.letters
+        .filter((l) => l.type === "edaran" || l.type === "undangan")
+        .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+        .slice(0, 4);
+      const myKtaUrl = myMember && myMember.status === "active" ? S.buildKtaUrl(myMember) : "";
+
       el.innerHTML = `
         <div class="hero-banner">
           <div class="hero-banner-main">
             <div class="logo-seal logo-seal-hero"><img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" /></div>
             <div>
+              <div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--gold-400);text-transform:uppercase;margin-bottom:2px">Portal Mandiri Anggota PPDI</div>
               <h2>Selamat Datang, ${S.esc(u.name)}</h2>
-              <p>Portal anggota ${S.esc(st.organization.name)} — pantau profil, Kartu Tanda Anggota (KTA) Digital QR, agenda organisasi, informasi regulasi, serta layanan advokasi & pengaduan.</p>
+              <p>${myMember ? `${S.esc(myMember.position)} • Desa ${S.esc(S.villageName(myMember.villageId))}${myAge ? ` • Umur ${S.esc(myAge.label)}` : ""}` : `Anggota ${S.esc(st.organization.name)} — akses profil, KTA QR, edaran, agenda, dan pengaduan pribadi.`}</p>
             </div>
           </div>
           <div class="hero-banner-actions">
@@ -45,14 +54,25 @@
             <button class="btn btn-glass" onclick="PPDIApp.navigate('advokasi')">Ajukan Pengaduan</button>
           </div>
         </div>
-        <div class="grid-3 mb-16">
+        <div class="callout mb-16" style="font-size:12.4px">
+          <strong>Hak Akses Anggota (UU PDP No. 27/2022 &amp; AD/ART PPDI):</strong> Anda hanya dapat melihat profil, KTA, status iuran, dan pengaduan milik Anda sendiri, serta surat edaran/undangan, agenda, dan informasi publik organisasi.
+        </div>
+        <div class="grid-4 mb-16">
           <div class="stat-card gold">
             <div>
               <div class="stat-label">Status Keanggotaan</div>
-              <div class="stat-value" style="font-size:20px">${myMember ? S.statusBadge(myMember.status) : "—"}</div>
+              <div class="stat-value" style="font-size:18px">${myMember ? S.statusBadge(myMember.status) : "—"}</div>
               <div class="stat-meta mono">${myMember && myMember.memberNumber ? S.esc(myMember.memberNumber) : "Belum terbit"}</div>
             </div>
             <div class="stat-icon">${S.icon("card")}</div>
+          </div>
+          <div class="stat-card ${myRet && myRet.isNear ? "danger" : "success"}">
+            <div>
+              <div class="stat-label">Masa Jabatan (60 Thn)</div>
+              <div class="stat-value" style="font-size:18px">${myRet ? S.esc(myRet.remainingLabel) : "—"}</div>
+              <div class="stat-meta">${myRet ? `Batas: ${S.esc(myRet.dateStr)}` : "Isi tanggal lahir"}</div>
+            </div>
+            <div class="stat-icon">${S.icon("clock")}</div>
           </div>
           <div class="stat-card">
             <div>
@@ -74,13 +94,32 @@
         ${myMember && myMember.status === "active" ? `
           <div class="card mb-16">
             <div class="card-header">
-              <div><h3 class="card-title">KTA Digital QR Saya</h3><p class="card-subtitle">Tunjukkan QR Code untuk absensi kegiatan & verifikasi keanggotaan.</p></div>
-              <button class="btn btn-primary btn-sm" onclick="PPDIPages.printKTA('${myMember.id}')">Cetak / Simpan PDF</button>
+              <div><h3 class="card-title">KTA Digital QR Saya</h3><p class="card-subtitle">Tunjukkan QR Code untuk absensi kegiatan &amp; verifikasi keanggotaan resmi.</p></div>
+              <div class="flex gap-8 flex-wrap">
+                <button class="btn btn-outline btn-sm" data-url="${S.esc(myKtaUrl)}" onclick="PPDIStore.copyText(this.dataset.url, 'Link QR KTA disalin!')">Salin Link QR</button>
+                <button class="btn btn-primary btn-sm" onclick="PPDIPages.printKTA('${myMember.id}')">Cetak / Simpan PDF</button>
+              </div>
             </div>
             <div class="card-body">${S.renderKTACardPair(myMember)}</div>
           </div>` : ""}
-        <div class="grid-2">
-          ${renderAnnouncementCard(st.announcements.slice(0, 4))}
+        <div class="grid-2 mb-16">
+          <div class="card">
+            <div class="card-header">
+              <div><h3 class="card-title">Surat Edaran &amp; Undangan Terbaru</h3><p class="card-subtitle">Surat resmi organisasi untuk seluruh anggota</p></div>
+              <button class="btn btn-ghost btn-sm" onclick="PPDIApp.navigate('surat')">Lihat Semua</button>
+            </div>
+            <div class="card-body">
+              ${myLetters.length ? myLetters.map((l) => `
+                <div class="flex justify-between items-center gap-8" style="padding:9px 0;border-bottom:1px solid var(--border)">
+                  <div>
+                    <span class="badge ${l.type === "edaran" ? "badge-gold" : "badge-info"}">${l.type === "edaran" ? "Edaran" : "Undangan"}</span>
+                    <strong style="display:block;margin-top:3px;font-size:13px">${S.esc(l.subject)}</strong>
+                    <div class="text-muted mono" style="font-size:11px">${S.esc(l.number)} • ${S.formatDate(l.date)}</div>
+                  </div>
+                  <button class="btn btn-outline btn-xs" onclick="PPDIPages.previewLetter('${l.id}')">Buka</button>
+                </div>`).join("") : `<div class="empty-state" style="padding:18px">Belum ada surat edaran atau undangan.</div>`}
+            </div>
+          </div>
           <div class="card">
             <div class="card-header"><h3 class="card-title">Agenda Kegiatan Terdekat</h3><button class="btn btn-ghost btn-sm" onclick="PPDIApp.navigate('agenda')">Lihat Semua</button></div>
             <div class="card-body">
@@ -88,10 +127,11 @@
                 <div class="flex justify-between items-center gap-8" style="padding:9px 0;border-bottom:1px solid var(--border)">
                   <div><strong>${S.esc(e.title)}</strong><div class="text-muted" style="font-size:12px">${S.formatDate(e.date)} • ${S.esc(e.time)} WIB • ${S.esc(e.location)}</div></div>
                   <button class="btn btn-gold-outline btn-xs" onclick="PPDIApp.navigate('agenda')">Detail</button>
-                </div>`).join("") : `<div class="empty-state">Tidak ada agenda mendatang.</div>`}
+                </div>`).join("") : `<div class="empty-state" style="padding:18px">Tidak ada agenda mendatang.</div>`}
             </div>
           </div>
-        </div>`;
+        </div>
+        ${renderAnnouncementCard(st.announcements.slice(0, 4))}`;
       return;
     }
 
@@ -117,21 +157,94 @@
       .map(([label, value], i) => ({ label, value, color: groupColors[i % groupColors.length] }));
 
     const myNotifs = S.getMyNotifications().slice(0, 4);
+    const lettersPendingSign = st.letters.filter((l) => l.status === "menunggu_ttd").length;
+    const roleEyebrow = u.role === "ketua_pk" ? "Panel Pimpinan — Ketua PPDI PK"
+      : u.role === "sekretaris" ? "Panel Administrasi — Sekretaris PK"
+      : u.role === "pengurus_desa" ? `Panel Pengurus Desa ${S.esc(S.villageName(u.villageId))}`
+      : u.role === "bendahara" ? "Panel Keuangan — Bendahara PK"
+      : u.role === "auditor" ? "Panel Pengawasan — Auditor / Reviewer"
+      : "Panel Super Admin";
+    const heroHeading = u.role === "ketua_pk" ? `Selamat Datang, ${S.esc(u.name)}`
+      : u.role === "sekretaris" ? `Sekretariat ${S.esc(st.organization.name)}`
+      : u.role === "pengurus_desa" ? `PPDI Desa ${S.esc(S.villageName(u.villageId))}`
+      : "PPDI PK Kecamatan Cihaurbeuti";
+    const heroDesc = u.role === "ketua_pk"
+      ? "Pengawasan keanggotaan, persetujuan surat organisasi, arahan advokasi, dan laporan pertanggungjawaban."
+      : u.role === "sekretaris"
+      ? "Administrasi anggota & verifikasi KTA QR, tata naskah persuratan, agenda kegiatan, dan pengarsipan dokumen."
+      : "Ringkasan keanggotaan, administrasi surat, kegiatan, pengaduan, dan keuangan organisasi.";
 
     el.innerHTML = `
       <div class="hero-banner">
         <div class="hero-banner-main">
           <div class="logo-seal logo-seal-hero"><img src="assets/logo-ppdi.png" alt="Logo Resmi PPDI" /></div>
           <div>
-            <h2>${u.role === "pengurus_desa" ? `PPDI Desa ${S.esc(S.villageName(u.villageId))}` : "PPDI PK Kecamatan Cihaurbeuti"}</h2>
-            <p>Ringkasan keanggotaan, administrasi surat, kegiatan, pengaduan, dan keuangan organisasi.</p>
+            <div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--gold-400);text-transform:uppercase;margin-bottom:2px">${roleEyebrow}</div>
+            <h2>${heroHeading}</h2>
+            <p>${heroDesc}</p>
           </div>
         </div>
         <div class="hero-banner-actions">
-          ${S.can("anggota", "create") ? `<button class="btn btn-gold" onclick="PPDIApp.navigate('anggota'); setTimeout(()=>PPDIPages.openMemberForm(),40)">+ Registrasi Anggota</button>` : ""}
+          ${u.role === "ketua_pk" ? `<button class="btn btn-gold" onclick="PPDIApp.navigate('surat')">Tinjau Surat (${lettersPendingSign})</button>` : ""}
+          ${u.role === "sekretaris" ? `<button class="btn btn-gold" onclick="PPDIApp.navigate('anggota'); setTimeout(()=>PPDIPages.openMemberForm(),40)">+ Registrasi Anggota</button><button class="btn btn-glass" onclick="PPDIApp.navigate('surat'); setTimeout(()=>PPDIPages.openLetterForm(),40)">+ Buat Surat</button>` : ""}
+          ${u.role !== "ketua_pk" && u.role !== "sekretaris" && S.can("anggota", "create") ? `<button class="btn btn-gold" onclick="PPDIApp.navigate('anggota'); setTimeout(()=>PPDIPages.openMemberForm(),40)">+ Registrasi Anggota</button>` : ""}
           ${S.can("laporan", "view") ? `<button class="btn btn-glass" onclick="PPDIApp.navigate('laporan')">Pusat Laporan</button>` : ""}
         </div>
       </div>
+
+      ${u.role === "ketua_pk" ? `
+        <div class="card mb-16" style="border-left:4px solid var(--gold-500)">
+          <div class="card-header">
+            <div><h3 class="card-title">Ringkasan Kewenangan &amp; Persetujuan Ketua PK</h3><p class="card-subtitle">Tindak lanjut keputusan organisasi sesuai AD/ART PPDI</p></div>
+            <span class="badge badge-gold">Ketua PPDI PK</span>
+          </div>
+          <div class="card-body">
+            <div class="grid-3" style="gap:12px">
+              <div style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border)">
+                <div class="text-muted" style="font-size:11.5px;font-weight:700">SURAT MENUNGGU TTD</div>
+                <div class="fw-700" style="font-size:22px;color:var(--navy-900);margin:3px 0">${lettersPendingSign}</div>
+                <button class="btn btn-outline btn-xs" onclick="PPDIApp.navigate('surat')">Setujui Surat →</button>
+              </div>
+              <div style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border)">
+                <div class="text-muted" style="font-size:11.5px;font-weight:700">VERIFIKASI ANGGOTA PK</div>
+                <div class="fw-700" style="font-size:22px;color:var(--navy-900);margin:3px 0">${pendingVerify}</div>
+                <button class="btn btn-outline btn-xs" onclick="PPDIApp.navigate('anggota')">Tinjau Berkas →</button>
+              </div>
+              <div style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border)">
+                <div class="text-muted" style="font-size:11.5px;font-weight:700">PENGADUAN AKTIF</div>
+                <div class="fw-700" style="font-size:22px;color:var(--navy-900);margin:3px 0">${openComplaints}</div>
+                <button class="btn btn-outline btn-xs" onclick="PPDIApp.navigate('advokasi')">Pantau Advokasi →</button>
+              </div>
+            </div>
+          </div>
+        </div>` : ""}
+
+      ${u.role === "sekretaris" ? `
+        <div class="card mb-16" style="border-left:4px solid var(--navy-700)">
+          <div class="card-header">
+            <div><h3 class="card-title">Tugas Administrasi Sekretaris PK</h3><p class="card-subtitle">Fokus pengelolaan anggota, persuratan, agenda, dan arsip (keuangan bersifat baca-saja)</p></div>
+            <span class="badge badge-navy">Sekretaris</span>
+          </div>
+          <div class="card-body">
+            <div class="grid-3" style="gap:12px">
+              <div style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border)">
+                <div class="text-muted" style="font-size:11.5px;font-weight:700">BERKAS VERIFIKASI / REVISI</div>
+                <div class="fw-700" style="font-size:22px;color:var(--navy-900);margin:3px 0">${pendingVerify + revisionCount}</div>
+                <button class="btn btn-outline btn-xs" onclick="PPDIApp.navigate('anggota')">Proses Berkas →</button>
+              </div>
+              <div style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border)">
+                <div class="text-muted" style="font-size:11.5px;font-weight:700">SURAT TUNGGU TTD KETUA</div>
+                <div class="fw-700" style="font-size:22px;color:var(--navy-900);margin:3px 0">${lettersPendingSign}</div>
+                <button class="btn btn-outline btn-xs" onclick="PPDIApp.navigate('surat')">Kelola Surat →</button>
+              </div>
+              <div style="background:var(--navy-50);padding:12px;border-radius:10px;border:1px solid var(--border)">
+                <div class="text-muted" style="font-size:11.5px;font-weight:700">AGENDA TERJADWAL</div>
+                <div class="fw-700" style="font-size:22px;color:var(--navy-900);margin:3px 0">${upcomingEvents.length}</div>
+                <button class="btn btn-outline btn-xs" onclick="PPDIApp.navigate('agenda')">Atur Agenda →</button>
+              </div>
+            </div>
+          </div>
+        </div>` : ""}
 
       ${u.role === "auditor" ? `<div class="callout warn mb-16"><strong>Mode Auditor / Reviewer (Baca Saja):</strong> Anda dapat meninjau laporan, dokumen arsip, kepengurusan, keuangan, serta jejak audit tanpa hak mengubah data.</div>` : ""}
 
@@ -294,6 +407,62 @@
     const allVis = S.getVisibleMembers();
     const isScopedDesa = u.role === "pengurus_desa";
     const isSingleAnggota = u.role === "anggota";
+
+    // Tampilan khusus Anggota PPDI: hanya Profil Pribadi, Masa Jabatan 60 Thn & KTA Digital (patuh UU PDP)
+    if (isSingleAnggota) {
+      const m = allVis[0] || null;
+      if (!m) {
+        el.innerHTML = `<div class="card"><div class="card-body"><div class="empty-state"><strong>Profil anggota belum tertaut.</strong>Hubungi Super Admin atau Sekretaris PK untuk menautkan akun Anda dengan data keanggotaan PPDI.</div></div></div>`;
+        return;
+      }
+      const age = S.calculateAge(m.birthDate);
+      const ret = S.calculateRetirement60(m.birthDate);
+      const ten = S.calculateTenure(m.joinDate);
+      const ktaUrl = m.status === "active" ? S.buildKtaUrl(m) : "";
+      el.innerHTML = `
+        <div class="card mb-16">
+          <div class="card-header">
+            <div class="flex items-center gap-12">
+              <span class="avatar-circle avatar-lg">${m.photoDataUrl ? `<img src="${m.photoDataUrl}" alt=""/>` : S.esc(S.initials(m.fullName))}</span>
+              <div>
+                <h3 class="card-title">${S.esc(m.fullName)}</h3>
+                <p class="card-subtitle">${S.esc(m.position)} • Desa ${S.esc(S.villageName(m.villageId))}</p>
+                <div class="flex flex-wrap gap-8 mt-8">${S.statusBadge(m.status)}${m.memberNumber ? `<span class="badge badge-navy mono">${S.esc(m.memberNumber)}</span>` : ""}</div>
+              </div>
+            </div>
+            ${m.status === "active" ? `<div class="flex gap-8 flex-wrap">
+              <button class="btn btn-outline btn-sm" data-url="${S.esc(ktaUrl)}" onclick="PPDIStore.copyText(this.dataset.url, 'Link QR KTA disalin!')">Salin Link QR</button>
+              <button class="btn btn-primary btn-sm" onclick="PPDIPages.printKTA('${m.id}')">Cetak KTA PDF</button>
+            </div>` : ""}
+          </div>
+          <div class="card-body">
+            <div class="tenure-summary-card mb-16">
+              <div class="grid-4" style="gap:10px">
+                <div><div class="ts-label">Umur Saat Ini</div><div class="ts-val">${age ? S.esc(age.label) : "—"}</div></div>
+                <div><div class="ts-label">Lama Menjabat</div><div class="ts-val">${ten ? S.esc(ten.label) : "—"}</div></div>
+                <div><div class="ts-label">Batas Usia 60 Thn</div><div class="ts-val">${ret ? S.esc(ret.dateStr) : "—"}</div></div>
+                <div><div class="ts-label">Sisa Masa Jabatan</div><div class="ts-val">${ret ? ret.badgeHtml : "—"}</div></div>
+              </div>
+              ${ret ? `<div class="progress-track mt-12"><div class="progress-fill" style="width:${ret.pct}%"></div></div>` : ""}
+            </div>
+            <div class="grid-2" style="font-size:13px">
+              <div>
+                <p><strong>NIK (Termasking UU PDP):</strong> <span class="mono">${S.esc(S.maskNik(m.nik, false))}</span></p>
+                <p><strong>Tempat, Tgl Lahir:</strong> ${S.esc(m.birthPlace || "—")}, ${S.formatDate(m.birthDate)}</p>
+                <p><strong>Pendidikan:</strong> ${S.esc(m.education || "—")}</p>
+              </div>
+              <div>
+                <p><strong>SK Pengangkatan:</strong> ${S.esc(m.skNumber || "—")}</p>
+                <p><strong>Mulai Menjabat:</strong> ${S.formatDate(m.joinDate)}</p>
+                <p><strong>No. HP / WA:</strong> ${S.esc(m.phone || "—")}</p>
+              </div>
+            </div>
+            <div class="callout mt-12" style="font-size:12px">Jika ada kesalahan data keanggotaan (jabatan/SK/pas foto), silakan hubungi <strong>Sekretaris PK</strong> atau ajukan permohonan koreksi melalui menu <strong>Advokasi</strong>.</div>
+          </div>
+        </div>
+        ${m.status === "active" ? `<div class="card"><div class="card-header"><h3 class="card-title">KTA Digital QR Saya</h3></div><div class="card-body">${S.renderKTACardPair(m)}</div></div>` : ""}`;
+      return;
+    }
 
     const counts = {
       total: allVis.length,
@@ -960,7 +1129,7 @@
                 ${filtered.map((b) => {
                   const m = S.memberById(b.memberId);
                   return `<tr>
-                    <td><strong>${S.esc(m ? m.fullName : "—")}</strong><div class="text-muted" style="font-size:11.5px">${S.esc(m ? m.position : "")}</div></td>
+                    <td><strong>${S.esc(m ? m.fullName : (b.memberName || "—"))}</strong><div class="text-muted" style="font-size:11.5px">${S.esc(m ? m.position : (b.memberPosition || ""))}</div></td>
                     <td><strong>${S.esc(b.position)}</strong></td>
                     <td>${b.villageId ? `Desa ${S.esc(S.villageName(b.villageId))}` : S.esc(b.division)}</td>
                     <td class="mono" style="font-size:12px">${S.esc(b.skNumber || "—")}</td>
@@ -1035,12 +1204,16 @@
     const fd = new FormData(form);
     const st = S.getState();
     const level = fd.get("level");
+    const m = S.memberById(fd.get("memberId"));
     const entry = {
       id: S.uid("b"),
       periodId: st.settings.activePeriodId || "",
       level,
       villageId: level === "desa" ? fd.get("villageId") : null,
       memberId: fd.get("memberId"),
+      memberName: m ? m.fullName : "",
+      memberPosition: m ? m.position : "",
+      villageName: m ? S.villageName(m.villageId) : "",
       position: fd.get("position").trim(),
       division: fd.get("division").trim(),
       skNumber: fd.get("skNumber").trim(),
@@ -1049,7 +1222,6 @@
       note: ""
     };
     st.boardMembers.push(entry);
-    const m = S.memberById(entry.memberId);
     S.logAudit("CREATE", "board_members", `Menambahkan ${m ? m.fullName : ""} sebagai ${entry.position}.`);
     S.saveState();
     UI.closeModal();
